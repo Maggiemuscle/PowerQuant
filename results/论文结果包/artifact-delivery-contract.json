@@ -1,0 +1,28 @@
+{
+  "outputs": [
+    {
+      "path": "c:\\Users\\admin\\Downloads\\电力股预测 与 多空策略回测 论文\\论文结果包\\智能助手问答清单.md",
+      "type": "markdown",
+      "editable": true
+    }
+  ],
+  "source_files": [
+    "c:\\Users\\admin\\Downloads\\电力股预测 与 多空策略回测 论文\\论文结果包\\量化策略分析平台.html"
+  ],
+  "acceptance_items": [
+    {
+      "quote": "整理智能助手可以问的问题清单",
+      "expected": "HARD | 包含全部46类问答，每类有问题示例和回答要点",
+      "final_check": "PASS | 文件包含46类问答，按15个大类分组，每类有触发问法和回答要点"
+    },
+    {
+      "quote": "输出文件为Markdown格式",
+      "expected": "HARD | 文件为.md格式，结构清晰可阅读",
+      "final_check": "PASS | 文件为.md格式，有目录、分类标题、表格等结构，可读性良好"
+    }
+  ],
+  "claims": [],
+  "target_scope": {
+    "required": false
+  }
+}

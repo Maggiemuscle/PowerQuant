@@ -1,0 +1,390 @@
+{
+  "frequency": [
+    {
+      "test_name": "1日",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 1,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 415.79744021945726,
+      "annual_return": 4.660016356928361,
+      "volatility": 0.18639748537475329,
+      "sharpe": 25.000425019465094,
+      "max_drawdown": -0.10956064621834505,
+      "calmar": 42.5336698693922,
+      "win_rate": 0.7411630558722919,
+      "ic_mean": 0.09478881726702305,
+      "icir": 0.5229344342209061,
+      "n_periods": 877,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "3日",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 3,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 5.42861401456552,
+      "annual_return": 0.704820638952395,
+      "volatility": 0.10133545885433123,
+      "sharpe": 6.955320940181147,
+      "max_drawdown": -0.0455310317511691,
+      "calmar": 15.480005873890555,
+      "win_rate": 0.7303754266211604,
+      "ic_mean": 0.08748270158480212,
+      "icir": 0.48139167762338797,
+      "n_periods": 293,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "5日(基准)",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 2.3190756440391653,
+      "annual_return": 0.409939136912564,
+      "volatility": 0.08019566556191964,
+      "sharpe": 5.111736825677282,
+      "max_drawdown": -0.027831137051019562,
+      "calmar": 14.729514506039427,
+      "win_rate": 0.7556818181818182,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "10日",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 10,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 0.7373929485234805,
+      "annual_return": 0.17138074061877506,
+      "volatility": 0.06275578221332316,
+      "sharpe": 2.730915535977347,
+      "max_drawdown": -0.02683924083227545,
+      "calmar": 6.385454107654255,
+      "win_rate": 0.75,
+      "ic_mean": 0.08256006955935945,
+      "icir": 0.49360559577656365,
+      "n_periods": 88,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "20日",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 20,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 0.30096143358098004,
+      "annual_return": 0.07825424219296306,
+      "volatility": 0.04109957944191727,
+      "sharpe": 1.9040156433608644,
+      "max_drawdown": -0.022174577527156694,
+      "calmar": 3.5290071297695254,
+      "win_rate": 0.75,
+      "ic_mean": 0.09959851362249524,
+      "icir": 0.69932186815225,
+      "n_periods": 44,
+      "n_stocks": 109
+    }
+  ],
+  "long_short_pct": [
+    {
+      "test_name": "10%",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.1,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 3.747260209315333,
+      "annual_return": 0.5620994803069315,
+      "volatility": 0.12086853009412497,
+      "sharpe": 4.6505031530473895,
+      "max_drawdown": -0.06239666242007751,
+      "calmar": 9.008486327724853,
+      "win_rate": 0.6988636363636364,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "20%(基准)",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 2.3190756440391653,
+      "annual_return": 0.409939136912564,
+      "volatility": 0.08019566556191964,
+      "sharpe": 5.111736825677282,
+      "max_drawdown": -0.027831137051019562,
+      "calmar": 14.729514506039427,
+      "win_rate": 0.7556818181818182,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "30%",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.3,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 1.6875544089887615,
+      "annual_return": 0.3272486973448141,
+      "volatility": 0.06092409301187966,
+      "sharpe": 5.371416810111617,
+      "max_drawdown": -0.027449840054238662,
+      "calmar": 11.921697783965122,
+      "win_rate": 0.7556818181818182,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "40%",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.4,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 1.2395902265081422,
+      "annual_return": 0.25972440516682416,
+      "volatility": 0.05110300576906984,
+      "sharpe": 5.08237042534243,
+      "max_drawdown": -0.020043619099806315,
+      "calmar": 12.957959531835941,
+      "win_rate": 0.7329545454545454,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "50%",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.5,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 0.852261309252482,
+      "annual_return": 0.19305424748149203,
+      "volatility": 0.04152278717755502,
+      "sharpe": 4.6493566690495856,
+      "max_drawdown": -0.016406983788600164,
+      "calmar": 11.766589762563745,
+      "win_rate": 0.7102272727272727,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    }
+  ],
+  "train_window": [
+    {
+      "test_name": "20日",
+      "params": {
+        "train_window": 20,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 8.454692437527344,
+      "annual_return": 0.9027859629294657,
+      "volatility": 0.08860627832683154,
+      "sharpe": 10.188735832008037,
+      "max_drawdown": -0.013152210375670331,
+      "calmar": 68.64138704772301,
+      "win_rate": 0.8920454545454546,
+      "ic_mean": 0.18108239542293642,
+      "icir": 0.8297651365238633,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "60日(基准)",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 2.3190756440391653,
+      "annual_return": 0.409939136912564,
+      "volatility": 0.08019566556191964,
+      "sharpe": 5.111736825677282,
+      "max_drawdown": -0.027831137051019562,
+      "calmar": 14.729514506039427,
+      "win_rate": 0.7556818181818182,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "120日",
+      "params": {
+        "train_window": 120,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 1.2348542766496515,
+      "annual_return": 0.25896099153351004,
+      "volatility": 0.07257630609290745,
+      "sharpe": 3.56812030639869,
+      "max_drawdown": -0.035423972929546174,
+      "calmar": 7.3103316798641105,
+      "win_rate": 0.6590909090909091,
+      "ic_mean": 0.07911201253281556,
+      "icir": 0.4746106590945032,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "250日",
+      "params": {
+        "train_window": 250,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 0.9101656030959266,
+      "annual_return": 0.2036175718334181,
+      "volatility": 0.08129363875094485,
+      "sharpe": 2.5047171582173955,
+      "max_drawdown": -0.041965221657639606,
+      "calmar": 4.852055196909709,
+      "win_rate": 0.6477272727272727,
+      "ic_mean": 0.06698884179025136,
+      "icir": 0.3904580647055304,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "500日",
+      "params": {
+        "train_window": 500,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 0.45580329078235526,
+      "annual_return": 0.11354220299074291,
+      "volatility": 0.07396869573746509,
+      "sharpe": 1.5350034478603611,
+      "max_drawdown": -0.042610652040699505,
+      "calmar": 2.664643640803554,
+      "win_rate": 0.5568181818181818,
+      "ic_mean": 0.048937586235705786,
+      "icir": 0.2746118144633598,
+      "n_periods": 176,
+      "n_stocks": 109
+    }
+  ],
+  "test_start": [
+    {
+      "test_name": "2021年",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2021-01-01"
+      },
+      "total_return": 5.483843024867432,
+      "annual_return": 0.4121367900629611,
+      "volatility": 0.07989710711028175,
+      "sharpe": 5.158344337725393,
+      "max_drawdown": -0.028138974633074007,
+      "calmar": 14.646475055936953,
+      "win_rate": 0.7362637362637363,
+      "ic_mean": 0.09538338974940502,
+      "icir": 0.5644285389683404,
+      "n_periods": 273,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "2022年",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2022-01-01"
+      },
+      "total_return": 4.226659311087696,
+      "annual_return": 0.45077626994294584,
+      "volatility": 0.08366459802364325,
+      "sharpe": 5.387897397362244,
+      "max_drawdown": -0.030726109285335663,
+      "calmar": 14.670789124547026,
+      "win_rate": 0.7589285714285714,
+      "ic_mean": 0.10373710339038311,
+      "icir": 0.62009493278741,
+      "n_periods": 224,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "2023年(基准)",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2023-01-01"
+      },
+      "total_return": 2.3190756440391653,
+      "annual_return": 0.409939136912564,
+      "volatility": 0.08019566556191964,
+      "sharpe": 5.111736825677282,
+      "max_drawdown": -0.027831137051019562,
+      "calmar": 14.729514506039427,
+      "win_rate": 0.7556818181818182,
+      "ic_mean": 0.09371720820200173,
+      "icir": 0.5341873517732678,
+      "n_periods": 176,
+      "n_stocks": 109
+    },
+    {
+      "test_name": "2024年",
+      "params": {
+        "train_window": 60,
+        "rebalance_freq": 5,
+        "long_short_pct": 0.2,
+        "test_start_date": "2024-01-01"
+      },
+      "total_return": 1.045239145719917,
+      "annual_return": 0.3283695660784176,
+      "volatility": 0.08001414500177745,
+      "sharpe": 4.103893956138919,
+      "max_drawdown": -0.04169089812060454,
+      "calmar": 7.876289091410346,
+      "win_rate": 0.6692913385826772,
+      "ic_mean": 0.07241208111859941,
+      "icir": 0.4582055178963,
+      "n_periods": 127,
+      "n_stocks": 109
+    }
+  ]
+}

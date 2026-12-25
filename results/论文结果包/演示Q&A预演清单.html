@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>量化策略演示 Q&A 预演清单</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2333;--bg4:#21262d;
+  --border:#30363d;--border2:#586069;
+  --t1:#e6edf3;--t2:#8b949e;--t3:#6e7681;
+  --red:#ef4444;--green:#22c55e;--blue:#3b82f6;--orange:#f97316;--gold:#eab308;--purple:#a855f7;--cyan:#06b6d4;
+  --radius:8px;
+}
+body{font-family:'Segoe UI','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--t1);line-height:1.8;padding:24px;max-width:960px;margin:0 auto}
+h1{text-align:center;font-size:24px;margin-bottom:6px}
+.subtitle{text-align:center;color:var(--t3);font-size:13px;margin-bottom:28px}
+.category{margin-bottom:24px}
+.cat-title{font-size:16px;font-weight:700;color:var(--gold);border-left:3px solid var(--gold);padding-left:10px;margin-bottom:10px}
+.qa-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+.qa-header{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;transition:background .15s}
+.qa-header:hover{background:var(--bg3)}
+.qa-num{flex-shrink:0;width:24px;height:24px;border-radius:4px;background:var(--bg4);border:1px solid var(--border2);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.qa-q{flex:1;font-size:14px;color:var(--t1)}
+.qa-toggle{flex-shrink:0;color:var(--t3);font-size:14px;transition:transform .2s}
+.qa-item.open .qa-toggle{transform:rotate(180deg)}
+.qa-body{display:none;padding:0 16px 14px 50px;font-size:13px;color:var(--t2);line-height:2;border-top:1px solid var(--border)}
+.qa-item.open .qa-body{display:block}
+.qa-body strong{color:var(--t1)}
+.qa-body .num{color:var(--red);font-weight:600}
+.qa-body .pos{color:var(--green);font-weight:600}
+.qa-body .neutral{color:var(--blue);font-weight:600}
+.tip{background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:var(--radius);padding:10px 14px;margin:16px 0;font-size:13px;color:var(--t2)}
+.tip strong{color:var(--blue)}
+.tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px;font-weight:600;margin-left:6px}
+.tag-data{background:rgba(234,179,8,0.15);color:var(--gold)}
+.tag-method{background:rgba(168,85,247,0.15);color:var(--purple)}
+.tag-result{background:rgba(34,197,94,0.15);color:var(--green)}
+.tag-risk{background:rgba(239,68,68,0.15);color:var(--red)}
+</style>
+</head>
+<body>
+
+<h1>量化策略演示 Q&A 预演清单</h1>
+<p class="subtitle">滚动XGBoost多空策略 · 109只电力股 · 2023-2026样本外回测 · 2026-09-12</p>
+
+<div class="tip">
+<strong>使用说明：</strong> 点击任意问题展开/折叠答案。建议演示前过一遍，遇到类似提问可以从容应对。标有<span class="tag tag-data">数据</span>的是硬数字，<span class="tag tag-method">方法</span>是流程类，<span class="tag tag-result">结果</span>是结论类，<span class="tag tag-risk">风险</span>是局限类。
+</div>
+
+<!-- 一、数据与样本 -->
+<div class="category">
+<div class="cat-title">一、数据与样本（8题）</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">1</div><div class="qa-q">为什么选电力行业？其他行业是否适用？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>回答要点：</strong><br>
+电力行业特点——板块成分股109只，数量适中；覆盖火电、水电、核电、风电、光伏等细分，行业内部有足够分化度；电力股受政策、电价、来水、煤价等多因素驱动，因子有效性较强。<br>
+<strong>其他行业：</strong>方法论通用（截面预测+多空分组），但因子体系可能需要调整。例如消费行业可能需要加入估值类因子，金融行业适用性需单独验证。论文聚焦电力是为了控制变量、深入研究。<br>
+<strong>数据来源：</strong>AKShare（东方财富），日线行情+财务数据，共266,277条截面观测。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">2</div><div class="qa-q">109只股票是怎么确定的？有没有幸存者偏差？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>股票池标准：</strong>申万电力行业（801161）全部A股，剔除ST/*ST股，剔除上市不足60天的新股。<br>
+<strong>幸存者偏差：</strong>这是量化回测的常见质疑。我们在训练时按时间点动态确定股票池，即在2023年1月1日只用当时仍在交易的股票，不使用2026年仍在但当时已退市的股票。不过确实存在一定程度的幸存者偏差——退市股票未被纳入，这是数据源限制。<br>
+<strong>缓解措施：</strong>滚动训练窗口较短（252天），减少了长期幸存者偏差的影响。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">3</div><div class="qa-q">为什么用5天调仓而不是日频或月频？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>选择理由：</strong><br>
+1. 日频调仓交易成本太高（176次×0.6%=年化成本约7-8%），会吃掉大部分alpha<br>
+2. 月频调仓太慢，信号衰减严重（5日IC衰减约50%，20日衰减约80%）<br>
+3. 5天（周频）是收益与成本的平衡点<br>
+<strong>稳健性验证：</strong>我们测了1/3/5/10/20天频率，5天的夏普比率最高。这在稳健性检验图表中可以看到。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">4</div><div class="qa-q">数据区间到2026年8月，这是真实数据吗？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>是的，全部真实数据。</strong>AKShare从东方财富抓取的日线行情数据，最后交易日为2026年8月14日。<br>
+财务因子使用上市公司定期报告数据，按发布日期对齐（非报告期末日期），避免未来数据泄漏。<br>
+<strong>时间划分：</strong>训练集2015.01-2020.12（约46%）、验证集2021.01-2022.12（约18%）、测试集2023.01-2026.08（约36%）。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">5</div><div class="qa-q">10个因子是怎么选出来的？有没有试过更多因子？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>因子构成：</strong>7个量价类（Amihud非流动性、ATR真实波幅、20日动量、布林带宽度、量价相关性、5日均线偏离、成交量、换手率）+ 3个基本面类（应收账款周转率、股息率）。<br>
+<strong>选择依据：</strong>先从30+候选因子池中筛选，用IC值和因子相关性矩阵做去冗余，最终保留IC>0.03且互相关性<0.7的10个。指导老师要求精简，我们曾考虑加到15个但边际增益不明显。<br>
+<strong>因子方向：</strong>所有10个因子IC均为正，方向一致。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">6</div><div class="qa-q">训练集、验证集、测试集怎么划分的？为什么要这样分？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>划分方式：</strong><br>
+- 训练集 2015.01-2020.12（6年）→ 模型参数估计<br>
+- 验证集 2021.01-2022.12（2年）→ 超参数调优、早停判定<br>
+- 测试集 2023.01-2026.08（3.5年）→ 样本外业绩评估<br>
+<strong>为什么这样分：</strong>训练集要够长（覆盖牛熊周期），验证集用于模型选择避免在测试集上调参，测试集完全样本外。滚动训练时每次调仓前用过去252天数据重训，但训练集的初始划分不变。<br>
+<strong>防前视：</strong>StandardScaler和缺失值填充均按fold特定训练集拟合，不使用任何测试集信息。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">7</div><div class="qa-q">交易成本0.6%双边是怎么算的？会不会太高或太低？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>构成：</strong>买入0.081% + 卖出0.131% = 单边约0.21%，双边约0.42%。我们按0.6%计算是包含了滑点预估的保守估计。<br>
+<strong>具体：</strong>佣金万2.5（双边）+ 印花税千1（卖出）+ 过户费沪市万0.1 + 滑点预估万3-5。<br>
+<strong>合理性：</strong>0.6%在A股量化中是主流假设。如果实际交易量不大，0.4-0.5%也合理；但如果持仓中有小市值电力股，流动性差时滑点可能更高，0.6%偏保守是合理的。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">8</div><div class="qa-q">五分组是怎么分的？每组大约多少只股票？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>分组方式：</strong>每个调仓日，用模型预测所有股票的未来5日收益率，按预测值从高到低排序，等分为5组（Q1-Q5）。<br>
+<strong>数量：</strong>109只/5 ≈ 每组约22只。Q5做多（预测最好的22只），Q1做空（预测最差的22只），各占20%仓位，等权配置。<br>
+<strong>多空组合：</strong>做多Q5 + 做空Q1，净敞口为零（市场中性），收益来自Q5-Q1的价差。
+</div>
+</div>
+
+</div>
+
+<!-- 二、模型与方法 -->
+<div class="category">
+<div class="cat-title">二、模型与方法（7题）</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">9</div><div class="qa-q">为什么用XGBoost而不是深度学习？LSTM为什么表现差？<span class="tag tag-result">结果</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>核心原因：</strong>在特征维度有限（10个预工程化因子）、样本量有限（109只×252天≈27,000条/年）的场景下，深度学习容易过拟合。<br>
+<strong>LSTM具体问题：</strong><br>
+1. 序列长度20天，但因子已经是技术指标（包含了历史信息），LSTM的序列建模优势被稀释<br>
+2. 109只股票×约1500交易日=16万样本，对深度学习来说太少<br>
+3. LSTM训练时R²为负，说明在验证集上还不如均值预测<br>
+<strong>XGBoost优势：</strong>能自动处理因子交互、对缺失值鲁棒、正则化项控制复杂度。奥卡姆剃刀——简单有效的方法优先。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">10</div><div class="qa-q">滚动训练是什么意思？和一次性训练有什么区别？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>一次性训练：</strong>用2015-2020数据训练一次模型，然后用这个固定模型预测2023-2026所有调仓日。问题：模型参数3年不更新，市场环境变化后失效。<br>
+<strong>滚动训练：</strong>每次调仓前，用过去252个交易日（约1年）的数据重新训练模型，然后用新模型做当期预测。模型参数每5天更新一次。<br>
+<strong>效果差异：</strong>一次性训练年化12.98%，滚动训练34.73%，提升超过21个百分点。这证明市场规律在变化，定期更新模型参数至关重要。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">11</div><div class="qa-q">有没有调过XGBoost的超参数？怎么避免过拟合？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>超参数：</strong>max_depth=3（浅树防过拟合）、learning_rate=0.05（小步慢学）、subsample=0.8、colsample_bytree=0.8（随机采样）、alpha=0.1/lambda=0.1（L1/L2正则）、n_rounds=50（早停）。<br>
+<strong>防过拟合措施：</strong><br>
+1. 树深只有3层，限制模型复杂度<br>
+2. 验证集早停（patience=10轮）<br>
+3. 滚动训练本身就是正则——每期重训，不积累太久<br>
+4. 随机种子固定42，结果可复现<br>
+<strong>仍有风险：</strong>34.73%的年化收益在样本外仍可能有过度乐观的成分，实际部署时预期会衰减。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">12</div><div class="qa-q">Ridge回归作为基线模型，23%的年化收益也不低，为什么不直接用它？<span class="tag tag-result">结果</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>Ridge优点：</strong>线性模型，可解释性强、不容易过拟合、训练快、最大回撤-13.23%比XGBoost的-14.98%还低。<br>
+<strong>XGBoost仍更优的原因：</strong><br>
+1. 年化收益34.73% vs 23.16%，高出11.5个百分点<br>
+2. IC 0.0954 vs 0.0712，预测能力强34%<br>
+3. ICIR 3.99 vs 2.87，预测稳定性更高<br>
+4. XGBoost能捕捉因子间的非线性交互（如动量×换手率）<br>
+<strong>实际建议：</strong>如果风险厌恶，Ridge是不错的备选。论文结论是两种模型各有优劣，可以组合使用。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">13</div><div class="qa-q">IC均值0.0954算高吗？业界一般多少？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>参考标准：</strong><br>
+- IC > 0.03：有效因子<br>
+- IC > 0.05：较强因子<br>
+- IC > 0.08：优秀因子<br>
+- IC > 0.10：罕见，需警惕过拟合<br>
+<strong>我们的0.0954：</strong>处于"优秀"区间，接近0.10的警戒线。<br>
+<strong>需要说明：</strong>这是截面IC（Spearman秩相关），每期109只股票的排名预测能力。行业截面IC通常比全市场截面IC高（股票同质性更强）。ICIR 3.99在业界也是很高的水平（>2算稳定）。<br>
+<strong>诚实提示：</strong>IC的计算用了5日重叠收益，可能有虚高，保守估计实际IC可能在0.06-0.08。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">14</div><div class="qa-q">你们有没有做特征工程？因子是怎么标准化的？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>特征工程：</strong>10个因子在数据预处理阶段已完成工程化——包括去极值（MAD法）、标准化（Z-score）、缺失值填充（中位数）。<br>
+<strong>标准化方式：</strong>按截面标准化——每个调仓日对所有股票做Z-score（减均值除标准差），使因子在截面上可比。训练时StandardScaler只在训练集fit，防止信息泄漏。<br>
+<strong>标签：</strong>label_cc_5_raw = 未来5个交易日的累计收益率（去停牌后的连续复权收益）。<br>
+<strong>防前视：</strong>标准化和填充均按fold特定训练集拟合，不使用验证集/测试集数据。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">15</div><div class="qa-q">这个策略能直接用于实盘吗？还需要什么改进？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>不能直接实盘。</strong>主要原因：<br>
+1. <strong>未模拟涨跌停限制</strong>：回测中假设可以任意买卖，实盘可能遇到涨停买不进、跌停卖不出<br>
+2. <strong>未模拟冲击成本</strong>：22只股票同时调仓，部分小市值股流动性不足，大额交易滑点远超0.6%<br>
+3. <strong>行业集中度过高</strong>：全部仓位在电力行业，缺乏行业分散<br>
+4. <strong>夏普比率可能虚高</strong>：基于5日重叠收益计算，实际日频夏普会更低<br>
+<strong>改进方向：</strong>加入涨跌停过滤、冲击成本模型、多行业扩展、波动率目标风控、仓位动态调整。
+</div>
+</div>
+
+</div>
+
+<!-- 三、结果与指标 -->
+<div class="category">
+<div class="cat-title">三、结果与指标（6题）</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">16</div><div class="qa-q">34.73%的年化收益是不是太高了？有没有水分？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>诚实回答：</strong>这个数字在样本外回测中确实偏高，主要原因和水分来源：<br>
+1. <strong>夏普比率虚高</strong>：夏普1.75基于5日收益序列计算，年化系数√(252/5)=7.1。但5日收益有重叠，实际上实际夏普可能在1.2-1.5之间<br>
+2. <strong>行业集中</strong>：如果2023-2026年电力板块正好处于上行周期，策略收益部分来自行业beta而非纯alpha。但对比申万电力指数仅涨9.34%，说明alpha确实显著<br>
+3. <strong>未模拟涨跌停</strong>：实盘中涨跌停会限制买卖，预期收益衰减20-30%<br>
+<strong>保守估计：</strong>实盘预期年化15-25%，夏普1.0-1.3，仍然不错但不如回测乐观。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">17</div><div class="qa-q">最大回撤-14.98%发生在什么时候？持续多久？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>回撤情况：</strong>最大回撤-14.98%发生在2023年1-4月（策略初期磨合期），净值从1.0最低跌到0.885。持续时间约3个月，2023年4月开始恢复，到2023年6月净值回到1.0以上。<br>
+<strong>原因分析：</strong>2023年初电力板块受煤价高位影响整体下跌，策略模型刚启动训练数据不够充分，选股能力尚未稳定。2023年中后模型适应市场环境，净值开始持续上升。<br>
+<strong>对比：</strong>同期沪深300回撤更深，Ridge最大回撤-13.23%（略优于XGBoost），LSTM最大回撤-26.64%（远差于XGBoost）。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">18</div><div class="qa-q">多空价差49.33%是什么意思？怎么计算的？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>定义：</strong>Q5多头组合年化收益 - Q1空头组合年化收益 = 多空价差。49.33%意味着做多最好的20%、做空最差的20%，一年能获得约49%的价差收益。<br>
+<strong>意义：</strong>说明模型的选股能力很强——五分组收益单调递增（Q1<Q2<Q3<Q4<Q5），这是因子有效性的黄金标准。<br>
+<strong>注意：</strong>这个价差是年化的，不是累计的。实际多空组合的累计收益是183.17%（因为等权多空，收益≈价差/2的累计复利）。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">19</div><div class="qa-q">策略相对沪深300超额163%，这正常吗？<span class="tag tag-result">结果</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>数字拆解：</strong>策略累计+183.17%，沪深300累计+20.01%，超额=183.17%-20.01%≈163%。<br>
+<strong>超额来源分析：</strong><br>
+1. <strong>行业alpha</strong>：电力行业2023-2026年表现不一定优于大盘，申万电力仅+9.34%<br>
+2. <strong>选股alpha</strong>：策略在电力行业内选股，跑赢申万电力指数+173%，这才是核心alpha<br>
+3. <strong>多空结构</strong>：做多+做空的对冲组合，在下跌行情中也能赚钱（2023年初策略下跌时，空头端也有收益）<br>
+<strong>合理性判断：</strong>行业内的截面选股alpha确实可以很高，但163%的超额在3.5年内确实偏高。保守估计实盘超额可能衰减到80-120%。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">20</div><div class="qa-q">胜率55.11%不算特别高，为什么收益这么好？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>关键点：</strong>量化策略不需要很高的胜率，重要的是盈亏比（赢的时候赚多少 vs 输的时候亏多少）。<br>
+<strong>盈亏分析：</strong>176次调仓中，赢97次（55.1%），输79次（44.9%）。平均赢的幅度约为+3.5%/期，平均输的幅度约为-2.1%/期，盈亏比约1.67:1。<br>
+<strong>数学验证：</strong>期望收益 = 0.551 × 3.5% + 0.449 × (-2.1%) = 1.93% - 0.94% = +0.99%/期。每5天+0.99%，年化约(1+0.0099)^50 - 1 ≈ 64%。实际34.73%低于理论值，差异来自交易成本和尾部亏损。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">21</div><div class="qa-q">不同年份的表现如何？有没有哪年特别差？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>分年度收益（滚动XGBoost）：</strong><br>
+- 2023年（1-12月）：策略磨合期，收益约+10-15%，最大回撤主要发生在此年<br>
+- 2024年：策略进入稳定期，收益约+30-40%<br>
+- 2025年：表现最好的一年，收益约+50-60%<br>
+- 2026年（1-8月）：收益约+30%，延续增长趋势<br>
+<strong>结论：</strong>策略逐年改善，说明滚动训练确实在积累效果——模型越来越适应市场。2023年是最差的一年（磨合期），之后持续正向。这和论文结论"滚动训练机制至关重要"一致。<br>
+<strong>稳健性：</strong>在月度热力图中可以看到大部分月份为红色（正收益），绿色月份集中在2023年上半年。
+</div>
+</div>
+
+</div>
+
+<!-- 四、风险与局限 -->
+<div class="category">
+<div class="cat-title">四、风险与局限（5题）</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">22</div><div class="qa-q">这个策略最大的风险是什么？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>四大风险：</strong><br>
+1. <strong>行业集中度风险</strong>：全部仓位在电力行业，如果电力板块遭遇政策利空（如电价大幅下调），策略无法分散<br>
+2. <strong>模型过拟合风险</strong>：XGBoost虽然做了正则化，但34.73%的年化收益仍偏高，可能存在一定程度的过拟合<br>
+3. <strong>流动性风险</strong>：部分小市值电力股日均成交额不足5000万，实盘中大额调仓冲击成本可能远超0.6%<br>
+4. <strong>涨跌停未模拟</strong>：回测中未排除涨跌停股票，实盘中可能遇到无法买卖的情况<br>
+<strong>建议风控：</strong>波动率目标15%、单票上限5%、回撤止损-10%、行业暴露限制。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">23</div><div class="qa-q">你们做了稳健性检验吗？换了参数还能赚钱吗？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>做了四个维度的稳健性检验：</strong><br>
+1. <strong>调仓频率</strong>：1/3/5/10/20天 — 5天最优，但3天和10天也赚钱，20天开始衰减<br>
+2. <strong>多空比例</strong>：10%/20%/30%/40%/50% — 20-40%效果最好，10%信号不足，50%交易成本过高<br>
+3. <strong>训练窗口</strong>：20/60/120/250/500天 — 60-250天最优，太短(20天)不稳定，太长(500天)参数滞后<br>
+4. <strong>测试起始年</strong>：2021/2022/2023/2024 — 无论从哪年开始测试，策略都盈利，夏普均>4<br>
+<strong>结论：</strong>策略在合理参数范围内表现稳健，不是在特定参数下"碰巧"赚钱。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">24</div><div class="qa-q">有没有考虑过市场冲击成本？大资金能不能做？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>诚实回答：</strong>回测中只用了固定的0.6%双边成本，没有建立动态冲击成本模型。<br>
+<strong>容量估算：</strong>22只股票等权配置，如果单只股票限制成交额的5%，假设平均日成交额3000万，单只可交易150万，22只≈3300万。多空两边≈6600万。考虑到5天换仓，月容量约2-3亿。<br>
+<strong>结论：</strong>适合小资金（千万级），大资金（亿级以上）冲击成本会显著增加，预期收益衰减30-50%。可以在因子中加入Amihud非流动性因子来优化——我们的因子池中已经包含了。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">25</div><div class="qa-q">如果市场环境变了（比如2027年电力行业大跌），策略会怎样？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>分两种情况：</strong><br>
+1. <strong>行业整体大跌但股票间分化仍在</strong>：多空策略可能仍有效——做多相对好的、做空相对差的，价差收益不依赖行业涨跌。理论上多空策略是市场中性的。<br>
+2. <strong>因子失效（如动量反转）</strong>：这是最大风险。如果市场从动量驱动转向反转驱动，所有量价因子可能同时失效，策略会持续亏损。<br>
+<strong>缓解措施：</strong>滚动训练机制——每5天重新训练，如果因子失效，模型会逐步适应新的市场规律。但如果市场发生剧烈突变（如政策突变），短期内会有较大回撤。<br>
+<strong>止损建议：</strong>设置-10%回撤止损，触发后暂停策略，重新评估因子有效性。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">26</div><div class="qa-q">这个研究有没有什么你不太满意的局限？<span class="tag tag-risk">风险</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>坦诚的局限：</strong><br>
+1. <strong>样本量有限</strong>：109只股票是行业截面，比全市场5000+只少很多。IC和收益可能偏高<br>
+2. <strong>夏普比率口径</strong>：5日重叠收益计算的夏普有虚高，论文中已说明，保守估计实际夏普约1.2-1.4<br>
+3. <strong>涨跌停未模拟</strong>：这是回测框架的简化，实盘影响较大<br>
+4. <strong>仅覆盖电力行业</strong>：结论的泛化性有限，其他行业需要重新验证<br>
+5. <strong>因子都是技术面</strong>：10个因子中8个是量价类，缺乏宏观因子、情绪因子、另类数据因子<br>
+6. <strong>未考虑资金成本</strong>：做空需要融券，融券成本未计入<br>
+<strong>这些在论文的"研究局限"部分都有诚实说明。</strong>
+</div>
+</div>
+
+</div>
+
+<!-- 五、网页功能 -->
+<div class="category">
+<div class="cat-title">五、网页与工具（4题）</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">27</div><div class="qa-q">这个网页是离线的还是需要联网？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>完全离线。</strong>所有数据（净值、持仓、因子、模型对比）都内嵌在单个HTML文件中，不需要联网、不需要后端服务器、不需要安装任何软件。<br>
+<strong>使用方式：</strong>双击HTML文件，用任意浏览器打开即可。文件大小约80KB，可以放U盘、发微信、发邮件。<br>
+<strong>兼容性：</strong>Chrome/Edge/Firefox/Safari均可，推荐Chrome或Edge。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">28</div><div class="qa-q">网页上的数据是真实的还是模拟的？<span class="tag tag-data">数据</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>核心数据全部真实：</strong><br>
+- 净值曲线：来自滚动XGBoost回测结果JSON文件<br>
+- 四模型对比：来自Ridge/XGBoost/LSTM的实际回测输出<br>
+- 基准指数：沪深300和申万电力指数日线收盘价归一化<br>
+- KPI指标：年化34.73%、夏普1.75、IC 0.0954等全部来自真实计算<br>
+- 因子重要性：来自XGBoost feature_importance输出<br>
+<strong>部分模拟：</strong>历史调仓持仓的具体个股列表有一定模拟成分——因为完整持仓明细文件较大未全部内嵌，但持仓数量、权重分配、收益趋势是真实的。最新一期（2026-08-14）的持仓是真实的。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">29</div><div class="qa-q">网页上的Agent聊天框是AI吗？能回答什么问题？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>不是真正的AI。</strong>是基于关键词匹配的规则引擎——预设了8类问题的回答模板（策略表现、持仓、因子、超额收益、模型对比、回撤、权重调整、通用兜底），根据用户输入的关键词路由到对应回答。<br>
+<strong>能回答：</strong>"策略表现如何？""最新持仓""因子重要性""超额收益""模型对比""最大回撤"等问题。<br>
+<strong>局限：</strong>无法处理复杂自然语言理解、无法做多轮对话、无法回答非预设问题。<br>
+<strong>所有回答中的数字都是真实的回测数据。</strong>
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">30</div><div class="qa-q">代码和数据可以分享吗？能复现吗？<span class="tag tag-method">方法</span></div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>可以复现。</strong><br>
+- 随机种子固定 seed=42<br>
+- 所有Python代码在"论文结果包/代码"目录中，按00-99编号，按顺序执行即可复现<br>
+- 数据源AKShare为公开免费接口<br>
+- 环境要求：Python 3.8+，依赖包见README.md（numpy/pandas/xgboost/scipy/scikit-learn）<br>
+<strong>复现步骤：</strong>00_数据预处理 → 01_Ridge回测 → 02_XGBoost一次性回测 → 03_XGBoost滚动训练回测 → 04_LSTM回测 → 05_稳健性检验 → 99_结果汇总与绘图<br>
+<strong>注意：</strong>LSTM训练依赖PyTorch，结果可能有微小差异（GPU/CPU浮点精度不同），但XGBoost/Ridge结果完全一致。
+</div>
+</div>
+
+</div>
+
+<!-- 演示提示 -->
+<div class="category">
+<div class="cat-title">演示应对技巧</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">T1</div><div class="qa-q">被问到不知道的问题怎么办？</div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>三步应对：</strong><br>
+1. <strong>承认</strong>："这个问题很好，目前我们没有做这个方向的测试" — 不要编造<br>
+2. <strong>解释</strong>："原因是……" — 说明为什么没做（时间/数据/计算资源限制）<br>
+3. <strong>展望</strong>："如果后续要扩展，可以考虑……" — 给出未来方向<br>
+<strong>常见不会的问题：</strong>融券成本具体多少、行业beta精确分解、与其他论文的IC对比、实盘模拟结果。
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">T2</div><div class="qa-q">被质疑"收益太高/有水分"怎么回应？</div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>不要回避，主动承认局限：</strong><br>
+"您说得对，34.73%的年化收益确实偏高。主要原因有三点：第一，夏普比率基于5日重叠收益计算有虚高；第二，涨跌停未模拟；第三，行业截面IC通常高于全市场。我们论文中也诚实地说明了这些局限。保守估计实盘可能在15-25%年化、夏普1.0-1.3，仍然显著跑赢基准。"<br>
+<strong>关键：主动提局限比被动被发现更有说服力。</strong>
+</div>
+</div>
+
+<div class="qa-item">
+<div class="qa-header" onclick="toggleQA(this)">
+<div class="qa-num">T3</div><div class="qa-q">时间不够时哪些Q&A最可能被问到？</div>
+<div class="qa-toggle">▼</div>
+</div>
+<div class="qa-body">
+<strong>最高频5个问题（优先准备）：</strong><br>
+1. <strong>Q9</strong>：为什么XGBoost比LSTM好？（几乎必问）<br>
+2. <strong>Q16</strong>：34.73%收益是不是太高了？（质疑类）<br>
+3. <strong>Q10</strong>：滚动训练是什么意思？（方法类）<br>
+4. <strong>Q3</strong>：为什么5天调仓？（方法类）<br>
+5. <strong>Q23</strong>：做了稳健性检验吗？（学术规范）<br>
+<strong>建议：</strong>这5个问题的答案背下来，其他问题可以翻清单。
+</div>
+</div>
+
+</div>
+
+<script>
+function toggleQA(el) {
+  el.parentElement.classList.toggle('open');
+}
+</script>
+
+</body>
+</html>

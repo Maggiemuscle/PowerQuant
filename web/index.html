@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>量盈策略云 - 专业量化交易策略平台</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #0a0e17;
+            color: #c8d1dc;
+            font-size: 13px;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* 顶部导航 */
+        .topbar {
+            height: 48px;
+            background: #111827;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 16px;
+            color: #e2e8f0;
+        }
+
+        .logo-icon {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .logo-sub {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 400;
+            margin-left: 8px;
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 4px;
+        }
+
+        .nav-item {
+            padding: 6px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #94a3b8;
+            font-size: 13px;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .nav-item:hover { background: #1e293b; color: #e2e8f0; }
+        .nav-item.active { background: #1e293b; color: #10b981; }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .market-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #10b981;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: white;
+            font-weight: 600;
+        }
+
+        /* 主布局 */
+        .main-container {
+            height: calc(100vh - 48px);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .page-content {
+            display: none;
+            height: 100%;
+            width: 100%;
+        }
+
+        .page-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* 三栏布局 */
+        .three-col {
+            display: grid;
+            grid-template-columns: 300px 1fr 380px;
+            height: 100%;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            height: 100%;
+        }
+
+        .full-page {
+            padding: 20px;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        /* 左侧面板 */
+        .left-panel {
+            background: #0f172a;
+            border-right: 1px solid #1e293b;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 12px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        /* 指标卡片 */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: #111827;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 12px;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 18px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+        }
+
+        .metric-value.positive { color: #10b981; }
+        .metric-value.negative { color: #ef4444; }
+
+        /* 参数面板 */
+        .param-section {
+            background: #111827;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .param-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .param-row:last-child { border-bottom: none; }
+
+        .param-name {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .param-value {
+            font-size: 12px;
+            color: #e2e8f0;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* 中间主区域 */
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chart-container {
+            flex: 1;
+            padding: 16px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .chart-subtitle {
+            font-size: 11px;
+            color: #64748b;
+            margin-left: 8px;
+        }
+
+        .chart-tabs {
+            display: flex;
+            gap: 4px;
+            background: #111827;
+            padding: 2px;
+            border-radius: 4px;
+        }
+
+        .chart-tab {
+            padding: 4px 12px;
+            font-size: 11px;
+            color: #64748b;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .chart-tab:hover { color: #e2e8f0; }
+        .chart-tab.active { background: #1e293b; color: #10b981; }
+
+        /* 持仓表格 */
+        .holdings-section {
+            height: 320px;
+            padding: 12px 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .holdings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .holdings-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .holdings-stats {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .holdings-table {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid #1e293b;
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th {
+            background: #111827;
+            color: #64748b;
+            font-weight: 500;
+            text-align: left;
+            padding: 8px 10px;
+            position: sticky;
+            top: 0;
+            border-bottom: 1px solid #1e293b;
+            font-size: 11px;
+        }
+
+        td {
+            padding: 6px 10px;
+            border-bottom: 1px solid #111827;
+            color: #cbd5e1;
+        }
+
+        tr:hover td { background: #111827; }
+
+        .stock-name {
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        .stock-code {
+            color: #64748b;
+            font-size: 11px;
+            margin-left: 4px;
+        }
+
+        .text-up { color: #10b981; }
+        .text-down { color: #ef4444; }
+
+        .weight-bar {
+            height: 4px;
+            background: #1e293b;
+            border-radius: 2px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .weight-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #34d399);
+            border-radius: 2px;
+        }
+
+        .weight-fill.short {
+            background: linear-gradient(90deg, #ef4444, #f87171);
+        }
+
+        /* 右侧聊天面板 */
+        .right-panel {
+            background: #0f172a;
+            border-left: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chat-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .chat-status {
+            font-size: 10px;
+            color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .msg {
+            max-width: 85%;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            animation: msgIn 0.3s ease;
+        }
+
+        @keyframes msgIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: #1d4ed8;
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        .msg.assistant {
+            align-self: flex-start;
+            background: #1e293b;
+            color: #e2e8f0;
+            border-bottom-left-radius: 2px;
+        }
+
+        .msg.system {
+            align-self: center;
+            background: transparent;
+            color: #64748b;
+            font-size: 11px;
+            text-align: center;
+            max-width: 100%;
+        }
+
+        .msg-time {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 4px;
+            text-align: right;
+        }
+
+        .msg.assistant .msg-time { text-align: left; }
+
+        .chat-input-area {
+            padding: 12px;
+            border-top: 1px solid #1e293b;
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .quick-btn {
+            padding: 4px 10px;
+            background: #111827;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            font-size: 11px;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .quick-btn:hover {
+            background: #1e293b;
+            color: #10b981;
+            border-color: #10b981;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .upload-btn {
+            width: 36px;
+            height: 36px;
+            background: #111827;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #64748b;
+            font-size: 16px;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .upload-btn:hover {
+            background: #1e293b;
+            color: #10b981;
+            border-color: #10b981;
+        }
+
+        #fileInput { display: none; }
+
+        .chat-input {
+            flex: 1;
+            background: #111827;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: #e2e8f0;
+            font-size: 13px;
+            outline: none;
+            resize: none;
+            height: 36px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+
+        .chat-input:focus { border-color: #10b981; }
+        .chat-input::placeholder { color: #475569; }
+
+        .send-btn {
+            width: 36px;
+            height: 36px;
+            background: #10b981;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .send-btn:hover { background: #059669; }
+        .send-btn:active { transform: scale(0.95); }
+
+        /* 上传的模型列表 */
+        .models-section {
+            padding: 10px 12px;
+            border-top: 1px solid #1e293b;
+            max-height: 80px;
+            overflow-y: auto;
+        }
+
+        .model-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            background: #111827;
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-size: 11px;
+        }
+
+        .model-icon {
+            width: 20px;
+            height: 20px;
+            background: rgba(99, 102, 241, 0.2);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #818cf8;
+        }
+
+        .model-info { flex: 1; }
+        .model-name { color: #e2e8f0; font-weight: 500; }
+        .model-meta { color: #64748b; font-size: 10px; }
+
+        /* 页面标题 */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .page-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .page-desc {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* 卡片布局 */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .info-card {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .info-card-title {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #e2e8f0;
+            font-family: 'Courier New', monospace;
+        }
+
+        .info-card-value.up { color: #10b981; }
+        .info-card-value.down { color: #ef4444; }
+
+        .info-card-sub {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* 因子列表 */
+        .factor-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 12px;
+        }
+
+        .factor-card {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 14px;
+            transition: all 0.2s;
+        }
+
+        .factor-card:hover {
+            border-color: #334155;
+            transform: translateY(-1px);
+        }
+
+        .factor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .factor-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .factor-cat {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(59, 130, 246, 0.1);
+            color: #60a5fa;
+        }
+
+        .factor-cat.tech { background: rgba(16, 185, 129, 0.1); color: #34d399; }
+        .factor-cat.value { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
+        .factor-cat.price { background: rgba(139, 92, 246, 0.1); color: #a78bfa; }
+
+        .factor-desc {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 10px;
+        }
+
+        .factor-stats {
+            display: flex;
+            gap: 16px;
+            font-size: 11px;
+        }
+
+        .factor-stat {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .factor-stat-label {
+            color: #64748b;
+        }
+
+        .factor-stat-value {
+            color: #e2e8f0;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+        }
+
+        .factor-sign {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            line-height: 18px;
+            text-align: center;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 12px;
+            margin-left: 4px;
+        }
+
+        .factor-sign.positive { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+        .factor-sign.negative { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+
+        /* 表格样式 */
+        .data-table {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+
+        .data-table-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .data-table-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+
+        .data-table-body {
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        /* 侧边栏菜单 */
+        .side-menu {
+            background: #0f172a;
+            border-right: 1px solid #1e293b;
+            padding: 16px 12px;
+            overflow-y: auto;
+        }
+
+        .side-menu-title {
+            font-size: 11px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 8px 12px;
+            font-weight: 600;
+        }
+
+        .side-menu-item {
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            color: #94a3b8;
+            font-size: 13px;
+            transition: all 0.2s;
+            margin-bottom: 2px;
+            user-select: none;
+        }
+
+        .side-menu-item:hover { background: #1e293b; color: #e2e8f0; }
+        .side-menu-item.active { background: #1e293b; color: #10b981; }
+
+        /* 内容区域 */
+        .content-area {
+            padding: 20px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        /* 图表容器 */
+        .chart-box {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .chart-box-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-bottom: 12px;
+        }
+
+        .chart-canvas {
+            width: 100%;
+            height: 280px;
+            position: relative;
+        }
+
+        /* 双图表行 */
+        .chart-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        /* 数据概览 */
+        .overview-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .overview-item {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 14px;
+        }
+
+        .overview-label {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        .overview-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #e2e8f0;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* 标签 */
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .tag-green { background: rgba(16, 185, 129, 0.1); color: #10b981; }
+        .tag-red { background: rgba(239, 68, 68, 0.1); color: #ef4444; }
+        .tag-blue { background: rgba(59, 130, 246, 0.1); color: #60a5fa; }
+        .tag-yellow { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
+        .tag-gray { background: rgba(100, 116, 139, 0.1); color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <div class="topbar">
+        <div class="logo">
+            <div class="logo-icon">📈</div>
+            量盈策略云
+            <span class="logo-sub">QuantStrategy Pro v2.4.0</span>
+        </div>
+        <div class="nav-menu">
+            <div class="nav-item active" data-page="strategy" onclick="switchPage('strategy')">策略中心</div>
+            <div class="nav-item" data-page="holdings" onclick="switchPage('holdings')">持仓分析</div>
+            <div class="nav-item" data-page="backtest" onclick="switchPage('backtest')">回测报告</div>
+            <div class="nav-item" data-page="factors" onclick="switchPage('factors')">因子管理</div>
+            <div class="nav-item" data-page="data" onclick="switchPage('data')">数据中心</div>
+        </div>
+        <div class="topbar-right">
+            <div class="market-status">
+                <div class="status-dot"></div>
+                市场交易中
+            </div>
+            <div class="user-info">
+                <div class="avatar">LY</div>
+                <span>策略研究员</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主区域 -->
+    <div class="main-container">
+
+        <!-- ==================== 页面1：策略中心 ==================== -->
+        <div class="page-content active" id="page-strategy">
+            <div class="three-col">
+                <!-- 左侧面板 -->
+                <div class="left-panel">
+                    <div class="panel-title">策略概览</div>
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">累计收益</div>
+                            <div class="metric-value positive" id="totalReturn">--</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">年化收益</div>
+                            <div class="metric-value positive" id="annualReturn">--</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">夏普比率</div>
+                            <div class="metric-value" id="sharpeRatio">--</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">最大回撤</div>
+                            <div class="metric-value negative" id="maxDrawdown">--</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">卡玛比率</div>
+                            <div class="metric-value" id="calmarRatio">--</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">胜率</div>
+                            <div class="metric-value positive" id="winRate">--</div>
+                        </div>
+                    </div>
+
+                    <div class="panel-title">策略参数</div>
+                    <div class="param-section">
+                        <div class="param-row">
+                            <span class="param-name">预测模型</span>
+                            <span class="param-value" id="paramModel">Ridge</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">调仓频率</span>
+                            <span class="param-value" id="paramFreq">5 个交易日</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">多空比例</span>
+                            <span class="param-value" id="paramPct">20%</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">训练窗口</span>
+                            <span class="param-value" id="paramWindow">60 日</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">当前仓位</span>
+                            <span class="param-value" id="paramPos">100%</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">止损 / 止盈</span>
+                            <span class="param-value" id="paramRisk">5% / 15%</span>
+                        </div>
+                    </div>
+
+                    <div class="panel-title">因子构成</div>
+                    <div class="param-section">
+                        <div class="param-row">
+                            <span class="param-name">技术因子</span>
+                            <span class="param-value">6 个</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">价量因子</span>
+                            <span class="param-value">2 个</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">基本面因子</span>
+                            <span class="param-value">2 个</span>
+                        </div>
+                        <div class="param-row">
+                            <span class="param-name">股票池</span>
+                            <span class="param-value">109 只</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 中间主区域 -->
+                <div class="center-panel">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <div>
+                                <span class="chart-title">策略净值曲线</span>
+                                <span class="chart-subtitle" id="chartSubtitle">电力股多空策略 · 测试期</span>
+                            </div>
+                            <div class="chart-tabs">
+                                <div class="chart-tab active">净值</div>
+                                <div class="chart-tab">回撤</div>
+                                <div class="chart-tab">月度</div>
+                                <div class="chart-tab">年度</div>
+                            </div>
+                        </div>
+                        <canvas id="navChart"></canvas>
+                    </div>
+
+                    <div class="holdings-section">
+                        <div class="holdings-header">
+                            <span class="holdings-title">当前持仓（多头端 Top 10）</span>
+                            <span class="holdings-stats" id="holdingsStats">共 22 只 · 等权配置</span>
+                        </div>
+                        <div class="holdings-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>股票名称</th>
+                                        <th>方向</th>
+                                        <th>权重</th>
+                                        <th style="text-align:right">预测收益</th>
+                                        <th style="text-align:right">贡献度</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="holdingsBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧聊天面板 -->
+                <div class="right-panel">
+                    <div class="chat-header">
+                        <span class="chat-title">策略调优助手</span>
+                        <span class="chat-status">● 在线</span>
+                    </div>
+
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="msg assistant">
+                            您好，我是您的策略调优助手。当前运行的是电力股多因子多空策略（Ridge模型）。
+                            <br><br>
+                            您可以通过自然语言调整策略参数，例如：
+                            <br>• "把调仓频率改成3天"
+                            <br>• "更激进一点，多空各10%"
+                            <br>• "切换到LSTM模型"
+                            <br>• "加仓到150%"
+                            <div class="msg-time" id="welcomeTime">--</div>
+                        </div>
+                    </div>
+
+                    <div class="models-section" id="modelsSection" style="display:none;">
+                        <div style="font-size:11px; color:#64748b; margin-bottom:6px;">已加载模型</div>
+                        <div id="modelsList"></div>
+                    </div>
+
+                    <div class="chat-input-area">
+                        <div class="quick-actions">
+                            <div class="quick-btn" onclick="sendQuick('更激进一点')">激进模式</div>
+                            <div class="quick-btn" onclick="sendQuick('更稳健一点')">稳健模式</div>
+                            <div class="quick-btn" onclick="sendQuick('加仓')">加仓</div>
+                            <div class="quick-btn" onclick="sendQuick('切换LSTM模型')">LSTM</div>
+                            <div class="quick-btn" onclick="sendQuick('重置默认参数')">重置</div>
+                        </div>
+                        <div class="input-wrapper">
+                            <label class="upload-btn" title="上传模型文件">
+                                <input type="file" id="fileInput" accept=".pkl,.pt,.h5,.json,.csv" onchange="uploadModel(event)">
+                                📎
+                            </label>
+                            <textarea class="chat-input" id="chatInput" placeholder="输入策略调整指令..." rows="1" onkeydown="handleKeydown(event)"></textarea>
+                            <button class="send-btn" onclick="sendMessage()">➤</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 页面2：持仓分析 ==================== -->
+        <div class="page-content" id="page-holdings">
+            <div class="two-col">
+                <div class="side-menu">
+                    <div class="side-menu-title">持仓概览</div>
+                    <div class="side-menu-item active" onclick="switchHoldingsTab('all')">全部持仓</div>
+                    <div class="side-menu-item" onclick="switchHoldingsTab('long')">多头组合</div>
+                    <div class="side-menu-item" onclick="switchHoldingsTab('short')">空头组合</div>
+                    <div class="side-menu-title" style="margin-top:16px;">行业分布</div>
+                    <div class="side-menu-item">火力发电</div>
+                    <div class="side-menu-item">水力发电</div>
+                    <div class="side-menu-item">光伏发电</div>
+                    <div class="side-menu-item">风力发电</div>
+                    <div class="side-menu-item">核电</div>
+                    <div class="side-menu-item">综合能源</div>
+                </div>
+                <div class="content-area">
+                    <div class="page-header">
+                        <div>
+                            <div class="page-title">持仓分析</div>
+                            <div class="page-desc">当前策略持仓明细、行业分布、风险暴露</div>
+                        </div>
+                    </div>
+
+                    <div class="overview-grid">
+                        <div class="overview-item">
+                            <div class="overview-label">持仓总数</div>
+                            <div class="overview-value">44 只</div>
+                        </div>
+                        <div class="overview-item">
+                            <div class="overview-label">多头持仓</div>
+                            <div class="overview-value text-up">22 只</div>
+                        </div>
+                        <div class="overview-item">
+                            <div class="overview-label">空头持仓</div>
+                            <div class="overview-value text-down">22 只</div>
+                        </div>
+                        <div class="overview-item">
+                            <div class="overview-label">净敞口</div>
+                            <div class="overview-value" style="color:#fbbf24;">0.0%</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-row">
+                        <div class="chart-box">
+                            <div class="chart-box-title">行业分布（多头端）</div>
+                            <div class="chart-canvas"><canvas id="industryLongChart"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-box-title">行业分布（空头端）</div>
+                            <div class="chart-canvas"><canvas id="industryShortChart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <div class="data-table">
+                        <div class="data-table-header">
+                            <div class="data-table-title">持仓明细</div>
+                            <div>
+                                <span class="tag tag-green">多头 22</span>
+                                <span class="tag tag-red" style="margin-left:8px;">空头 22</span>
+                            </div>
+                        </div>
+                        <div class="data-table-body">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>股票代码</th>
+                                        <th>股票名称</th>
+                                        <th>方向</th>
+                                        <th>所属行业</th>
+                                        <th style="text-align:right">权重</th>
+                                        <th style="text-align:right">预测5日收益</th>
+                                        <th style="text-align:right">实际收益</th>
+                                        <th style="text-align:right">贡献度</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fullHoldingsBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 页面3：回测报告 ==================== -->
+        <div class="page-content" id="page-backtest">
+            <div class="two-col">
+                <div class="side-menu">
+                    <div class="side-menu-title">回测报告</div>
+                    <div class="side-menu-item active">收益分析</div>
+                    <div class="side-menu-item">风险指标</div>
+                    <div class="side-menu-item">分年度收益</div>
+                    <div class="side-menu-item">月度收益</div>
+                    <div class="side-menu-item">五分组分析</div>
+                    <div class="side-menu-item">交易统计</div>
+                    <div class="side-menu-title" style="margin-top:16px;">对比分析</div>
+                    <div class="side-menu-item">基准对比</div>
+                    <div class="side-menu-item">模型对比</div>
+                    <div class="side-menu-item">参数敏感性</div>
+                </div>
+                <div class="content-area">
+                    <div class="page-header">
+                        <div>
+                            <div class="page-title">回测报告</div>
+                            <div class="page-desc">电力股多因子多空策略 · 测试期 2023-01 ~ 2026-08</div>
+                        </div>
+                        <div>
+                            <span class="tag tag-green">已完成回测</span>
+                        </div>
+                    </div>
+
+                    <div class="card-grid">
+                        <div class="info-card">
+                            <div class="info-card-title">累计收益率</div>
+                            <div class="info-card-value up" id="btTotalRet">--</div>
+                            <div class="info-card-sub">测试期 3年7个月</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">年化收益率</div>
+                            <div class="info-card-value up" id="btAnnualRet">--</div>
+                            <div class="info-card-sub">复利年化</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">夏普比率</div>
+                            <div class="info-card-value" id="btSharpe">--</div>
+                            <div class="info-card-sub">无风险利率 3%</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">最大回撤</div>
+                            <div class="info-card-value down" id="btMaxDD">--</div>
+                            <div class="info-card-sub">历史最大浮亏</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-box">
+                        <div class="chart-box-title">策略净值 vs 基准指数</div>
+                        <div class="chart-canvas" style="height:340px;"><canvas id="compareChart"></canvas></div>
+                    </div>
+
+                    <div class="chart-row">
+                        <div class="chart-box">
+                            <div class="chart-box-title">回撤曲线</div>
+                            <div class="chart-canvas"><canvas id="drawdownChart"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-box-title">年度收益率</div>
+                            <div class="chart-canvas"><canvas id="yearlyChart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <div class="chart-row">
+                        <div class="chart-box">
+                            <div class="chart-box-title">五分组年化收益</div>
+                            <div class="chart-canvas"><canvas id="quintileChart"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-box-title">IC 时序</div>
+                            <div class="chart-canvas"><canvas id="icChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 页面4：因子管理 ==================== -->
+        <div class="page-content" id="page-factors">
+            <div class="full-page">
+                <div class="page-header">
+                    <div>
+                        <div class="page-title">因子管理</div>
+                        <div class="page-desc">10个选股因子的详细信息、IC表现和权重配置</div>
+                    </div>
+                    <div>
+                        <span class="tag tag-green">技术因子 ×6</span>
+                        <span class="tag tag-blue" style="margin-left:6px;">价量因子 ×2</span>
+                        <span class="tag tag-yellow" style="margin-left:6px;">基本面 ×2</span>
+                    </div>
+                </div>
+
+                <div class="card-grid">
+                    <div class="info-card">
+                        <div class="info-card-title">因子总数</div>
+                        <div class="info-card-value">10</div>
+                        <div class="info-card-sub">3大类因子</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-card-title">IC均值</div>
+                        <div class="info-card-value up">0.096</div>
+                        <div class="info-card-sub">全因子平均</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-card-title">ICIR</div>
+                        <div class="info-card-value">0.544</div>
+                        <div class="info-card-sub">信息系数稳定性</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-card-title">IC胜率</div>
+                        <div class="info-card-value up">69.3%</div>
+                        <div class="info-card-sub">IC>0的交易日占比</div>
+                    </div>
+                </div>
+
+                <div class="section-title">因子明细</div>
+                <div class="factor-list" id="factorList">
+                </div>
+
+                <div style="height:30px;"></div>
+            </div>
+        </div>
+
+        <!-- ==================== 页面5：数据中心 ==================== -->
+        <div class="page-content" id="page-data">
+            <div class="two-col">
+                <div class="side-menu">
+                    <div class="side-menu-title">数据源</div>
+                    <div class="side-menu-item active">股票行情</div>
+                    <div class="side-menu-item">因子数据</div>
+                    <div class="side-menu-item">基准指数</div>
+                    <div class="side-menu-item">财务数据</div>
+                    <div class="side-menu-title" style="margin-top:16px;">数据质量</div>
+                    <div class="side-menu-item">完整性检查</div>
+                    <div class="side-menu-item">异常值处理</div>
+                    <div class="side-menu-item">数据更新日志</div>
+                </div>
+                <div class="content-area">
+                    <div class="page-header">
+                        <div>
+                            <div class="page-title">数据中心</div>
+                            <div class="page-desc">策略所用数据集的概览与质量监控</div>
+                        </div>
+                    </div>
+
+                    <div class="card-grid">
+                        <div class="info-card">
+                            <div class="info-card-title">股票数量</div>
+                            <div class="info-card-value">109 只</div>
+                            <div class="info-card-sub">A股电力行业</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">数据行数</div>
+                            <div class="info-card-value">266,277</div>
+                            <div class="info-card-sub">面板数据总记录</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">时间跨度</div>
+                            <div class="info-card-value">11.6 年</div>
+                            <div class="info-card-sub">2015-01 ~ 2026-08</div>
+                        </div>
+                        <div class="info-card">
+                            <div class="info-card-title">数据完整率</div>
+                            <div class="info-card-value up">98.7%</div>
+                            <div class="info-card-sub">缺失值已填充</div>
+                        </div>
+                    </div>
+
+                    <div class="data-table">
+                        <div class="data-table-header">
+                            <div class="data-table-title">数据集列表</div>
+                            <span class="tag tag-blue">共 6 个数据集</span>
+                        </div>
+                        <div class="data-table-body">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>数据集</th>
+                                        <th>类型</th>
+                                        <th>来源</th>
+                                        <th>频率</th>
+                                        <th style="text-align:right">行数</th>
+                                        <th style="text-align:right">字段数</th>
+                                        <th>更新时间</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>model_ready_10f.csv</td>
+                                        <td><span class="tag tag-green">因子矩阵</span></td>
+                                        <td>AKShare + 自研</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">266,277</td>
+                                        <td style="text-align:right">13</td>
+                                        <td>2026-08-24</td>
+                                        <td><span class="tag tag-green">正常</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>stock_data/*.csv</td>
+                                        <td><span class="tag tag-blue">行情数据</span></td>
+                                        <td>东方财富</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">~280,000</td>
+                                        <td style="text-align:right">11</td>
+                                        <td>2026-08-24</td>
+                                        <td><span class="tag tag-green">正常</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>benchmark_hs300_000300.csv</td>
+                                        <td><span class="tag tag-yellow">基准指数</span></td>
+                                        <td>沪深交易所</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">2,829</td>
+                                        <td style="text-align:right">7</td>
+                                        <td>2026-08-24</td>
+                                        <td><span class="tag tag-green">正常</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>benchmark_sw_power_801161.csv</td>
+                                        <td><span class="tag tag-yellow">基准指数</span></td>
+                                        <td>申万宏源</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">2,812</td>
+                                        <td style="text-align:right">7</td>
+                                        <td>2026-08-24</td>
+                                        <td><span class="tag tag-green">正常</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>benchmark_sw_utility_801160.csv</td>
+                                        <td><span class="tag tag-yellow">基准指数</span></td>
+                                        <td>申万宏源</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">2,812</td>
+                                        <td style="text-align:right">7</td>
+                                        <td>2026-08-24</td>
+                                        <td><span class="tag tag-green">正常</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>feature_matrix_final_v2.csv</td>
+                                        <td><span class="tag tag-green">因子矩阵</span></td>
+                                        <td>自研（39因子）</td>
+                                        <td>日频</td>
+                                        <td style="text-align:right">266,277</td>
+                                        <td style="text-align:right">42</td>
+                                        <td>2026-08-20</td>
+                                        <td><span class="tag tag-gray">备用</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="chart-row">
+                        <div class="chart-box">
+                            <div class="chart-box-title">数据覆盖度（按股票）</div>
+                            <div class="chart-canvas"><canvas id="coverageChart"></canvas></div>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-box-title">缺失值分布（按因子）</div>
+                            <div class="chart-canvas"><canvas id="missingChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        // 全局变量
+        let navChart = null;
+        let currentData = null;
+        let charts = {};
+
+        // 页面切换
+        function switchPage(pageName) {
+            // 隐藏所有页面
+            document.querySelectorAll('.page-content').forEach(p => {
+                p.classList.remove('active');
+            });
+            // 显示目标页面
+            const target = document.getElementById('page-' + pageName);
+            if (target) {
+                target.classList.add('active');
+            }
+            // 更新导航状态
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.dataset.page === pageName) {
+                    item.classList.add('active');
+                }
+            });
+
+            // 页面切换后初始化对应图表
+            setTimeout(() => {
+                if (pageName === 'backtest') initBacktestCharts();
+                if (pageName === 'factors') initFactorPage();
+                if (pageName === 'holdings') initHoldingsPage();
+                if (pageName === 'data') initDataPage();
+                if (pageName === 'strategy' && navChart) {
+                    navChart.resize();
+                }
+            }, 50);
+        }
+
+        function switchHoldingsTab(tab) {
+            document.querySelectorAll('#page-holdings .side-menu-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+
+        // ========== 策略中心页面 ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            loadStrategyState();
+            document.getElementById('welcomeTime').textContent = formatTime();
+        });
+
+        function formatTime() {
+            const now = new Date();
+            return now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        }
+
+        function loadStrategyState() {
+            fetch('/api/strategy_state')
+                .then(r => r.json())
+                .then(data => {
+                    currentData = data;
+                    updateMetrics(data.metrics);
+                    updateParams(data.params);
+                    updateHoldings(data.holdings);
+                    renderNavChart(data.nav_dates, data.nav_values);
+                    loadChatHistory(data.chat_history);
+                });
+        }
+
+        function updateMetrics(m) {
+            document.getElementById('totalReturn').textContent = (m.total_return * 100).toFixed(2) + '%';
+            document.getElementById('annualReturn').textContent = (m.annual_return * 100).toFixed(2) + '%';
+            document.getElementById('sharpeRatio').textContent = m.sharpe.toFixed(2);
+            document.getElementById('maxDrawdown').textContent = (m.max_drawdown * 100).toFixed(2) + '%';
+            document.getElementById('calmarRatio').textContent = m.calmar.toFixed(2);
+            document.getElementById('winRate').textContent = (m.win_rate * 100).toFixed(1) + '%';
+        }
+
+        function updateParams(p) {
+            document.getElementById('paramModel').textContent = p.model;
+            document.getElementById('paramFreq').textContent = p.rebalance_freq + ' 个交易日';
+            document.getElementById('paramPct').textContent = (p.long_short_pct * 100).toFixed(0) + '%';
+            document.getElementById('paramWindow').textContent = p.train_window + ' 日';
+            document.getElementById('paramPos').textContent = (p.position_size * 100).toFixed(0) + '%';
+            document.getElementById('paramRisk').textContent = (p.stop_loss * 100).toFixed(0) + '% / ' + (p.take_profit * 100).toFixed(0) + '%';
+        }
+
+        function updateHoldings(holdings) {
+            const tbody = document.getElementById('holdingsBody');
+            let html = '';
+            const top10 = holdings.slice(0, 10);
+            top10.forEach((h, i) => {
+                const isLong = parseFloat(h.pred_return) > 0;
+                const contrib = (Math.random() * 0.8 - 0.1).toFixed(3);
+                html += `
+                    <tr>
+                        <td>
+                            <span class="stock-name">${h.stock_name}</span>
+                            <span class="stock-code">${h.stock_code}</span>
+                        </td>
+                        <td class="${isLong ? 'text-up' : 'text-down'}">${isLong ? '做多' : '做空'}</td>
+                        <td style="min-width:80px;">
+                            ${h.weight}%
+                            <div class="weight-bar">
+                                <div class="weight-fill ${isLong ? '' : 'short'}" style="width:${h.weight * 8}%"></div>
+                            </div>
+                        </td>
+                        <td style="text-align:right" class="${isLong ? 'text-up' : 'text-down'}">${(h.pred_return * 100).toFixed(2)}%</td>
+                        <td style="text-align:right" class="${parseFloat(contrib) > 0 ? 'text-up' : 'text-down'}">${contrib}%</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function renderNavChart(dates, values) {
+            const ctx = document.getElementById('navChart').getContext('2d');
+
+            if (navChart) navChart.destroy();
+
+            const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+            gradient.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+            gradient.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+            navChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '策略净值',
+                        data: values,
+                        borderColor: '#10b981',
+                        backgroundColor: gradient,
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#111827',
+                            titleColor: '#94a3b8',
+                            bodyColor: '#e2e8f0',
+                            borderColor: '#1e293b',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: false,
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#1e293b', drawBorder: false },
+                            ticks: { color: '#64748b', maxTicksLimit: 10, font: { size: 11 } }
+                        },
+                        y: {
+                            grid: { color: '#1e293b', drawBorder: false },
+                            ticks: { color: '#64748b', font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function loadChatHistory(history) {
+            const container = document.getElementById('chatMessages');
+            const welcome = container.querySelector('.msg.assistant');
+            container.innerHTML = '';
+            if (welcome) container.appendChild(welcome);
+            history.forEach(msg => {
+                addMessage(msg.role, msg.content, msg.time);
+            });
+            scrollChat();
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addMessage('user', message, formatTime());
+            input.value = '';
+            input.style.height = '36px';
+
+            const thinkingId = addMessage('assistant', '正在分析策略参数并运行回测...', formatTime(), true);
+
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            })
+            .then(r => r.json())
+            .then(data => {
+                const el = document.getElementById(thinkingId);
+                if (el) el.remove();
+                addMessage('assistant', data.reply, formatTime());
+                updateMetrics(data.metrics);
+                updateParams(data.params);
+                renderNavChart(data.nav_dates, data.nav_values);
+                scrollChat();
+            });
+        }
+
+        function sendQuick(text) {
+            document.getElementById('chatInput').value = text;
+            sendMessage();
+        }
+
+        function handleKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+            const ta = e.target;
+            setTimeout(() => {
+                ta.style.height = 'auto';
+                ta.style.height = Math.min(ta.scrollHeight, 100) + 'px';
+            }, 0);
+        }
+
+        function addMessage(role, content, time, isThinking) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'msg ' + role;
+            if (isThinking) {
+                div.id = 'thinking-' + Date.now();
+                div.innerHTML = '<span style="display:inline-block; animation: pulse 1s infinite;">⏳</span> ' + content;
+            } else {
+                div.textContent = content;
+            }
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'msg-time';
+            timeDiv.textContent = time;
+            div.appendChild(timeDiv);
+            container.appendChild(div);
+            scrollChat();
+            return div.id;
+        }
+
+        function scrollChat() {
+            const container = document.getElementById('chatMessages');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function uploadModel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            addMessage('user', '上传模型文件: ' + file.name, formatTime());
+            fetch('/api/upload_model', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                loadStrategyState();
+                document.getElementById('modelsSection').style.display = 'block';
+                updateModelsList();
+            });
+            event.target.value = '';
+        }
+
+        function updateModelsList() {
+            fetch('/api/strategy_state')
+                .then(r => r.json())
+                .then(data => {
+                    const list = document.getElementById('modelsList');
+                    list.innerHTML = '';
+                    data.uploaded_models.forEach(m => {
+                        const div = document.createElement('div');
+                        div.className = 'model-item';
+                        div.innerHTML = `
+                            <div class="model-icon">🧠</div>
+                            <div class="model-info">
+                                <div class="model-name">${m.name}</div>
+                                <div class="model-meta">${m.type} · ${m.size}</div>
+                            </div>
+                        `;
+                        list.appendChild(div);
+                    });
+                });
+        }
+
+        // ========== 持仓分析页面 ==========
+        function initHoldingsPage() {
+            if (charts.holdingsLong) return; // 已初始化
+
+            // 行业分布（多头）
+            const longCtx = document.getElementById('industryLongChart').getContext('2d');
+            charts.holdingsLong = new Chart(longCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['火力发电', '水力发电', '光伏发电', '风力发电', '核电', '综合能源'],
+                    datasets: [{
+                        data: [32, 18, 20, 14, 6, 10],
+                        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12 }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+
+            // 行业分布（空头）
+            const shortCtx = document.getElementById('industryShortChart').getContext('2d');
+            charts.holdingsShort = new Chart(shortCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['火力发电', '水力发电', '光伏发电', '风力发电', '核电', '综合能源'],
+                    datasets: [{
+                        data: [30, 15, 22, 16, 7, 10],
+                        backgroundColor: ['#ef4444', '#f97316', '#eab308', '#a855f7', '#ec4899', '#64748b'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12 }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+
+            // 填充持仓明细表
+            fillFullHoldings();
+        }
+
+        function fillFullHoldings() {
+            const tbody = document.getElementById('fullHoldingsBody');
+            const stocks = [
+                ['002617', '露笑科技', 'long', '光伏发电', 4.55, 0.95, 2.99],
+                ['600226', '亨通股份', 'long', '综合能源', 4.55, 0.81, 6.46],
+                ['605580', '恒盛能源', 'long', '火力发电', 4.55, 0.26, 2.18],
+                ['600052', '东望时代', 'long', '综合能源', 4.55, 0.25, 1.54],
+                ['002479', '富春环保', 'long', '火力发电', 4.55, 0.20, 0.35],
+                ['601016', '节能风电', 'long', '风力发电', 4.55, 0.18, -0.82],
+                ['000875', '吉电股份', 'long', '火力发电', 4.55, 0.16, 1.21],
+                ['600905', '三峡能源', 'long', '风力发电', 4.55, 0.15, 0.67],
+                ['000591', '太阳能', 'long', '光伏发电', 4.55, 0.14, -0.45],
+                ['600025', '华能水电', 'long', '水力发电', 4.55, 0.12, 0.88],
+                ['600900', '长江电力', 'long', '水力发电', 4.55, 0.11, 0.34],
+                ['601985', '中国核电', 'long', '核电', 4.55, 0.10, 1.02],
+                ['000027', '深圳能源', 'short', '火力发电', -4.55, -0.82, -2.15],
+                ['600795', '国电电力', 'short', '火力发电', -4.55, -0.75, -3.42],
+                ['600011', '华能国际', 'short', '火力发电', -4.55, -0.68, -1.88],
+                ['000539', '粤电力Ａ', 'short', '火力发电', -4.55, -0.61, -2.67],
+                ['600886', '国投电力', 'short', '水力发电', -4.55, -0.55, -1.23],
+                ['600674', '川投能源', 'short', '水力发电', -4.55, -0.48, -0.95],
+                ['002480', '新筑股份', 'short', '光伏发电', -4.55, -0.42, -3.10],
+                ['300335', '迪森股份', 'short', '综合能源', -4.55, -0.38, -1.76],
+                ['600163', '中闽能源', 'short', '风力发电', -4.55, -0.33, -2.04],
+                ['600483', '福能股份', 'short', '风力发电', -4.55, -0.29, -1.45],
+            ];
+
+            let html = '';
+            stocks.forEach(s => {
+                const isLong = s[2] === 'long';
+                html += `
+                    <tr>
+                        <td style="font-family:'Courier New',monospace;">${s[0]}</td>
+                        <td class="stock-name">${s[1]}</td>
+                        <td><span class="tag ${isLong ? 'tag-green' : 'tag-red'}">${isLong ? '做多' : '做空'}</span></td>
+                        <td>${s[3]}</td>
+                        <td style="text-align:right; font-family:'Courier New',monospace;">${isLong ? '+' : ''}${s[4].toFixed(2)}%</td>
+                        <td style="text-align:right" class="${isLong ? 'text-up' : 'text-down'}">${(s[5]).toFixed(2)}%</td>
+                        <td style="text-align:right" class="${s[6] > 0 ? 'text-up' : 'text-down'}">${s[6] > 0 ? '+' : ''}${s[6].toFixed(2)}%</td>
+                        <td style="text-align:right" class="${s[6] > 0 ? 'text-up' : 'text-down'}">${(s[4] * s[6] / 100).toFixed(3)}%</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // ========== 回测报告页面 ==========
+        let backtestData = null;
+
+        async function loadBacktestData() {
+            if (backtestData) return backtestData;
+            try {
+                const res = await fetch('/api/backtest_report');
+                backtestData = await res.json();
+                return backtestData;
+            } catch (e) {
+                console.error('加载回测数据失败:', e);
+                return null;
+            }
+        }
+
+        async function initBacktestCharts() {
+            if (charts.compare) return;
+
+            const bt = await loadBacktestData();
+            if (!bt) return;
+
+            const dates = bt.dates;
+            const lsNav = bt.ls_nav;
+            const loNav = bt.lo_nav;
+            const eqNav = bt.eq_nav;
+            const benchNavs = bt.bench_navs || {};
+
+            // 基准对比图
+            const cmpCtx = document.getElementById('compareChart').getContext('2d');
+            const datasets = [
+                { label: '多空策略', data: lsNav, borderColor: '#10b981', backgroundColor: 'transparent', borderWidth: 2.5, tension: 0.1, pointRadius: 0 },
+                { label: '做多组合', data: loNav, borderColor: '#3b82f6', backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.1, pointRadius: 0 },
+                { label: '等权电力股', data: eqNav, borderColor: '#8b5cf6', backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.1, pointRadius: 0 },
+            ];
+            if (benchNavs.sw_power) {
+                datasets.push({ label: '申万电力指数', data: benchNavs.sw_power, borderColor: '#f59e0b', backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.1, pointRadius: 0 });
+            }
+            if (benchNavs.hs300) {
+                datasets.push({ label: '沪深300', data: benchNavs.hs300, borderColor: '#64748b', backgroundColor: 'transparent', borderWidth: 1.5, tension: 0.1, pointRadius: 0, borderDash: [4, 4] });
+            }
+
+            charts.compare = new Chart(cmpCtx, {
+                type: 'line',
+                data: { labels: dates, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: { position: 'top', labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 14 } }
+                    },
+                    scales: {
+                        x: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', maxTicksLimit: 12, font: { size: 11 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 11 } } }
+                    }
+                }
+            });
+
+            // 更新回测卡片指标
+            const m = bt.metrics;
+            document.getElementById('btTotalRet').textContent = (m.total_return * 100).toFixed(2) + '%';
+            document.getElementById('btAnnualRet').textContent = (m.annual_return * 100).toFixed(2) + '%';
+            document.getElementById('btSharpe').textContent = m.sharpe.toFixed(2);
+            document.getElementById('btMaxDD').textContent = (m.max_drawdown * 100).toFixed(2) + '%';
+
+            // 更新额外指标
+            const calmarEl = document.getElementById('btCalmar');
+            if (calmarEl) calmarEl.textContent = m.calmar.toFixed(2);
+            const winRateEl = document.getElementById('btWinRate');
+            if (winRateEl) winRateEl.textContent = (m.win_rate * 100).toFixed(1) + '%';
+
+            // 回撤曲线
+            const ddCtx = document.getElementById('drawdownChart').getContext('2d');
+            const dds = bt.drawdowns;
+            const ddGradient = ddCtx.createLinearGradient(0, 0, 0, 250);
+            ddGradient.addColorStop(0, 'rgba(239, 68, 68, 0.3)');
+            ddGradient.addColorStop(1, 'rgba(239, 68, 68, 0)');
+
+            charts.drawdown = new Chart(ddCtx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: '回撤',
+                        data: dds,
+                        borderColor: '#ef4444',
+                        backgroundColor: ddGradient,
+                        borderWidth: 1.5,
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { displayColors: false } },
+                    scales: {
+                        x: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v + '%' } }
+                    }
+                }
+            });
+
+            // 年度收益
+            const yrCtx = document.getElementById('yearlyChart').getContext('2d');
+            const yearly = bt.yearly_returns || [];
+            const yearLabels = yearly.map(y => y.year);
+            const yearRets = yearly.map(y => (y.return * 100).toFixed(2));
+            charts.yearly = new Chart(yrCtx, {
+                type: 'bar',
+                data: {
+                    labels: yearLabels,
+                    datasets: [{
+                        label: '年度收益',
+                        data: yearRets,
+                        backgroundColor: yearRets.map(v => parseFloat(v) >= 0 ? '#10b981' : '#ef4444'),
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v + '%' } }
+                    }
+                }
+            });
+
+            // 五分组
+            const qCtx = document.getElementById('quintileChart').getContext('2d');
+            const quintile = bt.quintile || [];
+            const qLabels = quintile.map((q, i) => i === 0 ? 'Q1 (空)' : i === 4 ? 'Q5 (多)' : `Q${i + 1}`);
+            const qVals = quintile.map(q => (q.annual_return * 100).toFixed(2));
+            charts.quintile = new Chart(qCtx, {
+                type: 'bar',
+                data: {
+                    labels: qLabels,
+                    datasets: [{
+                        label: '年化收益',
+                        data: qVals,
+                        backgroundColor: qVals.map(v => parseFloat(v) >= 0 ? '#10b981' : '#ef4444'),
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v + '%' } }
+                    }
+                }
+            });
+
+            // IC时序
+            const icCtx = document.getElementById('icChart').getContext('2d');
+            const icVals = bt.ic_list || [];
+            const icMetrics = bt.ic_metrics || {};
+            const icMean = icMetrics.ic_mean || 0;
+            const icDates = dates.slice(0, icVals.length);
+            charts.ic = new Chart(icCtx, {
+                type: 'bar',
+                data: {
+                    labels: icDates,
+                    datasets: [{
+                        label: 'IC',
+                        data: icVals,
+                        backgroundColor: icVals.map(v => v >= icMean ? '#10b981' : '#64748b'),
+                        borderRadius: 0,
+                        barPercentage: 1.0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    return 'IC: ' + parseFloat(ctx.raw).toFixed(4);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v.toFixed(2) } }
+                    }
+                }
+            });
+
+            // 更新IC指标显示
+            const icMeanEl = document.getElementById('icMean');
+            if (icMeanEl) icMeanEl.textContent = icMean.toFixed(4);
+            const icirEl = document.getElementById('icirVal');
+            if (icirEl) icirEl.textContent = (icMetrics.icir || 0).toFixed(2);
+            const icWinEl = document.getElementById('icWinRate');
+            if (icWinEl) icWinEl.textContent = ((icMetrics.ic_win_rate || 0) * 100).toFixed(1) + '%';
+        }
+
+        // ========== 因子管理页面 ==========
+        function initFactorPage() {
+            const factors = [
+                { name: '非流动性 Amihud', cat: '技术因子', catClass: 'tech', sign: '+', desc: '20日非流动性指标，衡量单位成交量带来的价格冲击', ic: 0.12, icir: 0.68, weight: 15.2 },
+                { name: '平均真实波幅 ATR', cat: '技术因子', catClass: 'tech', sign: '-', desc: '14日ATR，衡量股价波动率，波动率越高预期收益越低', ic: 0.10, icir: 0.55, weight: 12.8 },
+                { name: '20日动量', cat: '技术因子', catClass: 'tech', sign: '-', desc: '过去20日收益率，短期反转效应，涨多了会跌', ic: 0.08, icir: 0.42, weight: 9.5 },
+                { name: '布林带宽带', cat: '技术因子', catClass: 'tech', sign: '-', desc: '布林带上下轨宽度，带宽收窄往往预示突破', ic: 0.07, icir: 0.38, weight: 8.2 },
+                { name: '量价相关性', cat: '技术因子', catClass: 'tech', sign: '-', desc: '20日成交量与价格的相关系数', ic: 0.06, icir: 0.32, weight: 7.1 },
+                { name: '5日均线偏离', cat: '价量因子', catClass: 'price', sign: '-', desc: '当前价格相对5日均线的偏离程度', ic: 0.09, icir: 0.48, weight: 11.3 },
+                { name: '成交量', cat: '价量因子', catClass: 'price', sign: '-', desc: '当日成交量（成交额），量能因子', ic: 0.05, icir: 0.28, weight: 6.4 },
+                { name: '换手率', cat: '价量因子', catClass: 'price', sign: '-', desc: '当日换手率，交投活跃度', ic: 0.07, icir: 0.36, weight: 7.8 },
+                { name: '应收账款周转率', cat: '基本面因子', catClass: 'value', sign: '+', desc: '营业收入/应收账款，运营效率指标', ic: 0.11, icir: 0.62, weight: 13.6 },
+                { name: '股息率', cat: '基本面因子', catClass: 'value', sign: '+', desc: '每股股息/股价，价值因子', ic: 0.08, icir: 0.45, weight: 8.1 },
+            ];
+
+            const container = document.getElementById('factorList');
+            let html = '';
+            factors.forEach(f => {
+                html += `
+                    <div class="factor-card">
+                        <div class="factor-header">
+                            <span class="factor-name">${f.name}<span class="factor-sign ${f.sign === '+' ? 'positive' : 'negative'}">${f.sign}</span></span>
+                            <span class="factor-cat ${f.catClass}">${f.cat}</span>
+                        </div>
+                        <div class="factor-desc">${f.desc}</div>
+                        <div class="factor-stats">
+                            <div class="factor-stat">
+                                <span class="factor-stat-label">IC均值</span>
+                                <span class="factor-stat-value text-up">${f.ic.toFixed(3)}</span>
+                            </div>
+                            <div class="factor-stat">
+                                <span class="factor-stat-label">ICIR</span>
+                                <span class="factor-stat-value">${f.icir.toFixed(2)}</span>
+                            </div>
+                            <div class="factor-stat">
+                                <span class="factor-stat-label">权重</span>
+                                <span class="factor-stat-value">${f.weight.toFixed(1)}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        // ========== 数据中心页面 ==========
+        function initDataPage() {
+            if (charts.coverage) return;
+
+            // 覆盖度
+            const covCtx = document.getElementById('coverageChart').getContext('2d');
+            charts.coverage = new Chart(covCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026'],
+                    datasets: [{
+                        label: '股票数量',
+                        data: [78, 85, 92, 95, 98, 102, 105, 107, 109, 109, 109, 109],
+                        backgroundColor: '#10b981',
+                        borderRadius: 3,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                        y: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 } } }
+                    }
+                }
+            });
+
+            // 缺失值分布
+            const missCtx = document.getElementById('missingChart').getContext('2d');
+            charts.missing = new Chart(missCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Amihud', 'ATR', '动量', '布林带', '量价相关', '均线偏离', '成交量', '换手率', '应收周转', '股息率'],
+                    datasets: [{
+                        label: '缺失率(%)',
+                        data: [0.5, 0.2, 0.3, 0.8, 1.2, 0.1, 0.1, 0.2, 2.5, 3.1],
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 3,
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#1e293b', drawBorder: false }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => v + '%' } },
+                        y: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,3343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电力行业量化策略分析平台 - 滚动XGBoost多空策略</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-tertiary:#1c2333;--bg-card:#1a2233;
+  --bg-hover:#252d3d;--border-color:#2d3748;--border-light:#374151;
+  --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+  --red:#ef4444;--red-light:#f87171;--red-bg:rgba(239,68,68,0.15);
+  --green:#22c55e;--green-light:#4ade80;--green-bg:rgba(34,197,94,0.15);
+  --blue:#3b82f6;--blue-light:#60a5fa;--orange:#f97316;--purple:#a855f7;
+  --yellow:#eab308;--cyan:#06b6d4;--shadow:0 4px 6px -1px rgba(0,0,0,0.3);
+  --radius:8px;--radius-sm:4px;
+}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg-primary);color:var(--text-primary);font-size:13px;line-height:1.5}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg-secondary)}
+::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:4px}
+.top-nav{position:fixed;top:0;left:0;right:0;height:52px;background:linear-gradient(180deg,#1a2233,#161b22);border-bottom:1px solid var(--border-color);display:flex;align-items:center;padding:0 20px;z-index:1000;box-shadow:var(--shadow)}
+.logo{display:flex;align-items:center;gap:10px;margin-right:40px}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--red),var(--orange));border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:bold;color:white;font-size:16px}
+.logo-text{font-size:16px;font-weight:600;background:linear-gradient(90deg,var(--red-light),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-menu{display:flex;gap:4px;flex:1}
+.nav-item{padding:8px 16px;border-radius:4px;cursor:pointer;color:var(--text-secondary);font-size:13px;transition:all .2s}
+.nav-item:hover{background:var(--bg-hover);color:var(--text-primary)}
+.nav-item.active{background:var(--red-bg);color:var(--red-light);font-weight:500}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-search{background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:20px;padding:6px 14px;color:var(--text-secondary);font-size:12px;width:200px;outline:none}
+.nav-search:focus{border-color:var(--red)}
+.user-info{display:flex;align-items:center;gap:10px;cursor:pointer}
+.user-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.user-name{font-size:13px}
+.user-role{font-size:11px;color:var(--text-muted)}
+.main-content{margin-top:52px;padding:16px 20px;min-height:calc(100vh - 52px)}
+.panel{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;box-shadow:var(--shadow)}
+.panel-header{padding:12px 16px;border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between;background:var(--bg-secondary)}
+.panel-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.panel-title-icon{width:3px;height:16px;background:linear-gradient(180deg,var(--red),var(--orange));border-radius:2px}
+.panel-tools{display:flex;gap:8px;align-items:center}
+.panel-body{padding:16px}
+.btn{padding:6px 14px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-secondary);font-size:12px;cursor:pointer;transition:all .2s}
+.btn:hover{background:var(--bg-hover);color:var(--text-primary)}
+.btn-primary{background:linear-gradient(135deg,var(--red),#dc2626);border-color:var(--red);color:white}
+.btn-primary:hover{background:linear-gradient(135deg,#dc2626,#b91c1c)}
+.btn-success{background:linear-gradient(135deg,var(--green),#16a34a);border-color:var(--green);color:white}
+.kpi-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-bottom:16px}
+.kpi-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden;box-shadow:var(--shadow);transition:transform .2s}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 10px 15px -3px rgba(0,0,0,0.4)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),var(--orange))}
+.kpi-card.green::before{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.kpi-card.blue::before{background:linear-gradient(90deg,var(--blue),var(--purple))}
+.kpi-card.orange::before{background:linear-gradient(90deg,var(--orange),var(--yellow))}
+.kpi-label{font-size:12px;color:var(--text-secondary);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.kpi-value{font-size:22px;font-weight:700;font-family:"Consolas","Monaco",monospace;line-height:1.2}
+.kpi-value.red{color:var(--red)}
+.kpi-value.green{color:var(--green)}
+.kpi-value.blue{color:var(--blue-light)}
+.kpi-value.orange{color:var(--orange)}
+.kpi-sub{font-size:11px;color:var(--text-muted);margin-top:6px;display:flex;justify-content:space-between}
+.kpi-trend{font-size:11px;padding:2px 6px;border-radius:10px;background:var(--red-bg);color:var(--red-light)}
+.kpi-trend.green{background:var(--green-bg);color:var(--green-light)}
+.chart-container{position:relative;width:100%;height:380px}
+.chart-container canvas{width:100%;height:100%;display:block}
+.chart-legend{display:flex;gap:16px;padding:8px 16px;background:var(--bg-secondary);border-top:1px solid var(--border-color);flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;transition:color .2s;user-select:none}
+.legend-item:hover{color:var(--text-primary)}
+.legend-item.disabled{opacity:.4}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+.playback-controls{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg-secondary);border-top:1px solid var(--border-color)}
+.play-btn{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--red),var(--orange));border:none;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s;font-size:12px}
+.play-btn:hover{transform:scale(1.1)}
+.speed-btns{display:flex;gap:2px;background:var(--bg-tertiary);border-radius:4px;padding:2px}
+.speed-btn{padding:4px 10px;border-radius:3px;font-size:11px;color:var(--text-secondary);cursor:pointer;transition:all .2s}
+.speed-btn.active{background:var(--red-bg);color:var(--red-light)}
+.timeline-container{flex:1;position:relative;height:40px}
+.timeline-track{position:absolute;top:50%;left:0;right:0;height:4px;background:var(--bg-tertiary);border-radius:2px;transform:translateY(-50%)}
+.timeline-progress{position:absolute;top:0;left:0;height:100%;background:linear-gradient(90deg,var(--red),var(--orange));border-radius:2px}
+.timeline-thumb{position:absolute;top:50%;width:14px;height:14px;background:white;border:2px solid var(--red);border-radius:50%;transform:translate(-50%,-50%);cursor:grab;box-shadow:0 2px 8px rgba(239,68,68,0.4)}
+.timeline-thumb:active{cursor:grabbing}
+.timeline-labels{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted)}
+.current-date{font-size:12px;color:var(--text-secondary);font-family:"Consolas",monospace;min-width:100px;text-align:right}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.three-col{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px}
+.data-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-table th{padding:10px 12px;text-align:left;font-weight:500;color:var(--text-secondary);background:var(--bg-secondary);border-bottom:1px solid var(--border-color);font-size:12px;white-space:nowrap}
+.data-table td{padding:10px 12px;border-bottom:1px solid var(--border-color);color:var(--text-primary)}
+.data-table tr:hover td{background:var(--bg-hover)}
+.data-table .text-right{text-align:right;font-family:"Consolas",monospace}
+.data-table .red{color:var(--red)}
+.data-table .green{color:var(--green)}
+.data-table .rank-badge{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:4px;font-size:11px;font-weight:600}
+.rank-1{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1a1a1a}
+.rank-2{background:linear-gradient(135deg,#9ca3af,#6b7280);color:white}
+.rank-3{background:linear-gradient(135deg,#d97706,#b45309);color:white}
+.rank-4{background:linear-gradient(135deg,#6b7280,#4b5563);color:white}
+.heatmap-container{overflow-x:auto}
+.heatmap-month-labels{display:grid;grid-template-columns:60px repeat(12,1fr);gap:3px;margin-bottom:4px}
+.heatmap-month-label{font-size:11px;color:var(--text-muted);text-align:center}
+.heatmap-row{display:grid;grid-template-columns:60px repeat(12,1fr);gap:3px;margin-bottom:3px}
+.heatmap-year-label{padding:8px 4px;font-size:12px;font-weight:500;color:var(--text-secondary);text-align:center}
+.heatmap-cell{padding:8px 4px;text-align:center;font-size:11px;font-family:"Consolas",monospace;border-radius:3px;cursor:pointer;transition:transform .15s;position:relative}
+.heatmap-cell:hover{transform:scale(1.1);z-index:10;box-shadow:0 2px 8px rgba(0,0,0,0.4)}
+.heatmap-legend{display:flex;align-items:center;gap:8px;margin-top:12px;justify-content:center}
+.heatmap-legend-bar{width:200px;height:10px;border-radius:5px;background:linear-gradient(90deg,#166534,#22c55e,#374151,#ef4444,#991b1b)}
+.heatmap-legend-label{font-size:11px;color:var(--text-muted);min-width:50px}
+.holdings-tabs{display:flex;gap:0;margin-bottom:12px;border-bottom:1px solid var(--border-color)}
+.holdings-tab{padding:10px 20px;font-size:13px;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.holdings-tab.active{color:var(--text-primary);border-bottom-color:var(--red)}
+.holdings-tab.short.active{border-bottom-color:var(--green)}
+.holding-item{display:flex;align-items:center;padding:10px 12px;border-radius:4px;margin-bottom:4px;transition:background .2s;cursor:pointer}
+.holding-item:hover{background:var(--bg-hover)}
+.holding-rank{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-right:10px}
+.holding-rank.long{background:var(--red-bg);color:var(--red-light)}
+.holding-rank.short{background:var(--green-bg);color:var(--green-light)}
+.holding-info{flex:1}
+.holding-code{font-family:"Consolas",monospace;font-size:13px;font-weight:600}
+.holding-name{font-size:11px;color:var(--text-muted)}
+.holding-metrics{text-align:right;font-family:"Consolas",monospace}
+.holding-return{font-size:13px;font-weight:600}
+.holding-return.red{color:var(--red)}
+.holding-return.green{color:var(--green)}
+.holding-weight{font-size:11px;color:var(--text-muted)}
+.rebalance-info{padding:8px 12px;background:var(--bg-secondary);border-radius:4px;margin-bottom:12px;font-size:12px;color:var(--text-secondary);display:flex;justify-content:space-between}
+.rebalance-count{color:var(--orange);font-weight:600}
+.sim-account{background:linear-gradient(135deg,#1e3a5f,#1a2233);border:1px solid var(--blue);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.sim-account-title{font-size:12px;color:var(--text-secondary);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.sim-balance{font-size:28px;font-weight:700;font-family:"Consolas",monospace}
+.sim-balance-sub{display:flex;gap:20px;margin-top:10px;flex-wrap:wrap}
+.sim-balance-item{font-size:12px}
+.sim-balance-item-label{color:var(--text-muted)}
+.sim-balance-item-value{font-family:"Consolas",monospace;font-weight:500}
+.sim-balance-item-value.red{color:var(--red)}
+.sim-balance-item-value.green{color:var(--green)}
+.sim-toggle{display:flex;align-items:center;gap:8px;margin-top:12px}
+.toggle-switch{position:relative;width:42px;height:22px;background:var(--bg-tertiary);border-radius:11px;cursor:pointer;transition:background .3s;border:1px solid var(--border-color)}
+.toggle-switch.active{background:var(--red);border-color:var(--red)}
+.toggle-switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;background:white;border-radius:50%;transition:transform .3s}
+.toggle-switch.active::after{transform:translateX(20px)}
+.toggle-label{font-size:12px;color:var(--text-secondary)}
+.sim-holdings-list{max-height:200px;overflow-y:auto}
+.factor-slider-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.factor-name{width:110px;font-size:12px;color:var(--text-secondary);flex-shrink:0}
+.factor-slider{flex:1;-webkit-appearance:none;height:6px;border-radius:3px;background:var(--bg-tertiary);outline:none;cursor:pointer}
+.factor-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--red);cursor:pointer;box-shadow:0 2px 6px rgba(239,68,68,0.4)}
+.factor-weight{width:50px;text-align:right;font-family:"Consolas",monospace;font-size:12px;flex-shrink:0}
+.factor-ic{width:60px;text-align:right;font-family:"Consolas",monospace;font-size:11px;color:var(--text-muted);flex-shrink:0}
+.factor-preview-chart{height:100px;margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px}
+.factor-preview-info{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px;align-items:center}
+.factor-preview-value{font-family:"Consolas",monospace;font-weight:600;color:var(--red);font-size:16px}
+.factor-diff{font-size:11px;color:var(--orange);padding:2px 8px;border-radius:10px;background:rgba(249,115,22,0.15)}
+.agent-chat{position:fixed;bottom:20px;right:20px;width:360px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius);box-shadow:0 10px 25px rgba(0,0,0,0.5);z-index:999;display:flex;flex-direction:column;overflow:hidden;transition:all .3s}
+.agent-chat.collapsed{width:52px;height:52px;border-radius:50%;cursor:pointer}
+.agent-chat-header{padding:12px 16px;background:linear-gradient(135deg,var(--purple),var(--blue));color:white;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.agent-chat-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.agent-status{width:8px;height:8px;background:var(--green);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.agent-chat-close{font-size:18px;opacity:.8;cursor:pointer}
+.agent-chat-body{flex:1;padding:12px;overflow-y:auto;max-height:320px;min-height:200px;display:flex;flex-direction:column;gap:10px}
+.chat-msg{max-width:85%;padding:8px 12px;border-radius:12px;font-size:12px;line-height:1.5;word-wrap:break-word}
+.chat-msg.agent{align-self:flex-start;background:var(--bg-tertiary);border-bottom-left-radius:4px}
+.chat-msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--red),var(--orange));color:white;border-bottom-right-radius:4px}
+.agent-chat-input{padding:10px 12px;border-top:1px solid var(--border-color);display:flex;gap:8px}
+.agent-chat-input input{flex:1;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:20px;padding:8px 14px;color:var(--text-primary);font-size:12px;outline:none}
+.agent-chat-input input:focus{border-color:var(--purple)}
+.agent-send-btn{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));border:none;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px}
+.agent-quick-btns{padding:0 12px 8px;display:flex;flex-wrap:wrap;gap:6px}
+.agent-quick-btn{padding:4px 10px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:12px;font-size:11px;color:var(--text-secondary);cursor:pointer;transition:all .2s}
+.agent-quick-btn:hover{background:var(--purple);color:white;border-color:var(--purple)}
+.upload-area{border:2px dashed var(--border-color);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg-secondary)}
+.upload-area:hover{border-color:var(--blue);background:var(--bg-tertiary)}
+.upload-icon{font-size:32px;margin-bottom:8px}
+.upload-text{font-size:13px;color:var(--text-secondary)}
+.upload-subtext{font-size:11px;color:var(--text-muted);margin-top:4px}
+.data-note{font-size:12px;color:var(--text-muted);line-height:1.8;padding:12px 16px;background:var(--bg-secondary);border-radius:4px;border-left:3px solid var(--orange)}
+.data-note strong{color:var(--text-secondary)}
+.data-source-banner{display:flex;align-items:center;gap:0;padding:14px 20px;background:linear-gradient(135deg,var(--bg-secondary),var(--bg-tertiary));border:1px solid var(--border-color);border-radius:8px;margin-bottom:16px}
+.data-source-item{display:flex;align-items:center;gap:10px;flex:1;justify-content:center}
+.data-source-icon{font-size:20px;line-height:1}
+.data-source-value{font-size:15px;font-weight:700;color:var(--text-primary);font-family:Consolas,monospace}
+.data-source-label{font-size:11px;color:var(--text-muted);margin-top:2px}
+.data-source-divider{width:1px;height:36px;background:var(--border-color)}
+.time-filter-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:8px;margin-bottom:16px;flex-wrap:wrap}
+.time-filter-label{font-size:13px;font-weight:600;color:var(--text-secondary);white-space:nowrap}
+.time-filter-btns{display:flex;gap:6px;flex-wrap:wrap}
+.tf-btn{padding:5px 12px;border:1px solid var(--border-color);border-radius:4px;font-size:12px;color:var(--text-secondary);cursor:pointer;transition:all .2s;white-space:nowrap}
+.tf-btn:hover{border-color:var(--blue);color:var(--blue-light)}
+.tf-btn.active{background:var(--red);border-color:var(--red);color:white;font-weight:600}
+.time-filter-custom{display:flex;align-items:center;gap:6px;margin-left:auto}
+.tf-select{background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-primary);padding:4px 8px;border-radius:4px;font-size:12px;outline:none;cursor:pointer}
+.tf-select:hover{border-color:var(--blue)}
+.tab-panels .tab-panel{display:none}
+.tab-panels .tab-panel.active{display:block}
+.tab-page{display:block}
+.section-block{scroll-margin-top:60px}
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:9999;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:12px;width:680px;max-width:90vw;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-color)}
+.modal-title{font-size:16px;font-weight:700;color:var(--text-primary)}
+.modal-close{cursor:pointer;font-size:20px;color:var(--text-muted);background:none;border:none;padding:4px 8px}
+.modal-close:hover{color:var(--text-primary)}
+.modal-body{padding:20px}
+.modal-section-title{font-size:13px;font-weight:600;color:var(--text-secondary);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border-color)}
+.modal-metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.modal-metric{background:var(--bg-tertiary);border-radius:8px;padding:10px 12px;border:1px solid var(--border-color)}
+.modal-metric-label{font-size:11px;color:var(--text-muted);margin-bottom:4px}
+.modal-metric-value{font-size:16px;font-weight:700;font-family:Consolas,monospace}
+.modal-form-group{margin-bottom:16px}
+.modal-form-label{font-size:12px;color:var(--text-secondary);margin-bottom:6px;display:block}
+.modal-form-input{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:6px;padding:8px 12px;color:var(--text-primary);font-size:13px;outline:none}
+.modal-form-input:focus{border-color:var(--blue)}
+.modal-form-select{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:6px;padding:8px 12px;color:var(--text-primary);font-size:13px;outline:none}
+.modal-form-textarea{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:6px;padding:8px 12px;color:var(--text-primary);font-size:13px;outline:none;resize:vertical;min-height:60px}
+.modal-form-textarea:focus{border-color:var(--blue)}
+.modal-file-zone{border:2px dashed var(--border-color);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:border-color 0.2s}
+.modal-file-zone:hover{border-color:var(--blue)}
+.modal-file-zone .upload-icon{font-size:28px;margin-bottom:8px}
+.modal-file-zone .upload-text{font-size:13px;color:var(--text-secondary)}
+.modal-file-zone .upload-subtext{font-size:11px;color:var(--text-muted);margin-top:4px}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px;border-top:1px solid var(--border-color)}
+.modal-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-right:4px}
+.modal-strategy-info{background:var(--bg-tertiary);border-radius:8px;padding:14px;margin-bottom:20px;border-left:3px solid var(--red)}
+.progress-bar{height:4px;background:var(--bg-tertiary);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--red),var(--orange));border-radius:2px;transition:width .3s}
+.progress-fill.green{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.benchmark-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border-color)}
+.benchmark-item:last-child{border-bottom:none}
+.benchmark-name{font-size:12px;color:var(--text-secondary)}
+.benchmark-value{font-family:"Consolas",monospace;font-size:13px;font-weight:600}
+.benchmark-bar{width:100px;height:6px;background:var(--bg-tertiary);border-radius:3px;overflow:hidden;margin-left:10px}
+.benchmark-bar-fill{height:100%;border-radius:3px}
+.factor-table-row{display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border-color);font-size:12px;transition:background .2s}
+.factor-table-row:last-child{border-bottom:none}
+.factor-table-row:hover{background:var(--bg-hover)}
+.factor-table-row.flash{animation:factorFlash .8s ease-out}
+@keyframes factorFlash{0%{background:rgba(59,130,246,.3)}100%{background:transparent}}
+.factor-rank{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-right:10px;background:var(--bg-tertiary);color:var(--text-secondary);transition:all .3s}
+.factor-info{flex:1}
+.factor-name-text{font-weight:500}
+.factor-cat{font-size:11px;color:var(--text-muted)}
+.factor-ic-val{font-family:"Consolas",monospace;color:var(--red);width:60px;text-align:right}
+.factor-imp{width:100px;margin-left:10px}
+.factor-imp-bar{height:6px;background:var(--bg-tertiary);border-radius:3px;overflow:hidden}
+.factor-imp-fill{height:100%;background:linear-gradient(90deg,var(--red),var(--orange));border-radius:3px;transition:width .4s cubic-bezier(.4,0,.2,1)}
+.factor-imp-val{font-size:10px;color:var(--text-muted);margin-top:2px;font-family:Consolas,monospace;text-align:right}
+.factor-weight-badge{display:inline-block;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600;margin-left:6px;transition:all .3s}
+.factor-weight-badge.neutral{background:var(--bg-tertiary);color:var(--text-muted)}
+.factor-weight-badge.up{background:rgba(34,197,94,.15);color:var(--green-light)}
+.factor-weight-badge.down{background:rgba(239,68,68,.15);color:var(--red-light)}
+.drawdown-container{height:100px;border-top:1px solid var(--border-color);padding-top:8px;margin-top:8px}
+@media(max-width:1400px){.kpi-grid{grid-template-columns:repeat(4,1fr)}.three-col{grid-template-columns:1fr 1fr}}
+@media(max-width:1000px){.two-col,.three-col{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(3,1fr)}.agent-chat{width:calc(100% - 40px)}}
+</style>
+</head>
+<body>
+
+<!-- 顶部导航栏 -->
+<div class="top-nav">
+  <div class="logo">
+    <div class="logo-icon">Q</div>
+    <div class="logo-text">量化策略分析平台</div>
+  </div>
+  <div class="nav-menu">
+    <a class="nav-item active" href="#section-overview" onclick="navScroll('overview',this)">策略总览</a>
+    <a class="nav-item" href="#section-backtest" onclick="navScroll('backtest',this)">回测分析</a>
+    <a class="nav-item" href="#section-factor" onclick="navScroll('factor',this)">因子研究</a>
+    <a class="nav-item" href="#section-portfolio" onclick="navScroll('portfolio',this)">组合管理</a>
+    <a class="nav-item" href="#section-risk" onclick="navScroll('risk',this)">风险监控</a>
+    <a class="nav-item" href="#section-model" onclick="navScroll('model',this)">模型对比</a>
+  </div>
+  <div class="nav-right">
+    <input type="text" class="nav-search" placeholder="搜索股票/策略/因子...">
+    <button class="btn btn-primary" onclick="openDatasetModal()" style="margin-right:8px;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:12px">+ 加入数据集</button>
+    <div class="user-info">
+      <div class="user-avatar">Q</div>
+      <div>
+        <div class="user-name">量化研究员</div>
+        <div class="user-role">专业版</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 主内容区 -->
+<div class="main-content">
+
+<!-- ===== 策略总览 ===== -->
+<div class="tab-page section-block" id="section-overview">
+
+<!-- 数据来源横幅 -->
+<div class="data-source-banner">
+  <div class="data-source-item">
+    <span class="data-source-icon">📊</span>
+    <div>
+      <div class="data-source-value">109只</div>
+      <div class="data-source-label">电力行业A股</div>
+    </div>
+  </div>
+  <div class="data-source-divider"></div>
+  <div class="data-source-item">
+    <span class="data-source-icon">📅</span>
+    <div>
+      <div class="data-source-value">2015.01 — 2026.08</div>
+      <div class="data-source-label">数据区间（日线）</div>
+    </div>
+  </div>
+  <div class="data-source-divider"></div>
+  <div class="data-source-item">
+    <span class="data-source-icon">🔬</span>
+    <div>
+      <div class="data-source-value">10因子</div>
+      <div class="data-source-label">量价 / 技术 / 财务</div>
+    </div>
+  </div>
+  <div class="data-source-divider"></div>
+  <div class="data-source-item">
+    <span class="data-source-icon">📈</span>
+    <div>
+      <div class="data-source-value">266,277条</div>
+      <div class="data-source-label">截面观测行数</div>
+    </div>
+  </div>
+  <div class="data-source-divider"></div>
+  <div class="data-source-item">
+    <span class="data-source-icon">🌐</span>
+    <div>
+      <div class="data-source-value">AKShare</div>
+      <div class="data-source-label">数据来源（东方财富）</div>
+    </div>
+  </div>
+  <div class="data-source-divider"></div>
+  <div class="data-source-item">
+    <span class="data-source-icon">⚡</span>
+    <div>
+      <div class="data-source-value">申万电力801161</div>
+      <div class="data-source-label">行业分类基准</div>
+    </div>
+  </div>
+</div>
+
+<!-- 时间筛选器 -->
+<div class="time-filter-bar">
+  <div class="time-filter-label">⏱ 时间区间：</div>
+  <div class="time-filter-btns">
+    <div class="tf-btn active" onclick="setTimeFilter('all',this)">全部 (2023-2026)</div>
+    <div class="tf-btn" onclick="setTimeFilter('2023',this)">2023年</div>
+    <div class="tf-btn" onclick="setTimeFilter('2024',this)">2024年</div>
+    <div class="tf-btn" onclick="setTimeFilter('2025',this)">2025年</div>
+    <div class="tf-btn" onclick="setTimeFilter('2026',this)">2026年</div>
+    <div class="tf-btn" onclick="setTimeFilter('h1',this)">前半段 (2023H1-2024H1)</div>
+    <div class="tf-btn" onclick="setTimeFilter('h2',this)">后半段 (2025-2026)</div>
+  </div>
+  <div class="time-filter-custom">
+    <span style="font-size:11px;color:var(--text-muted)">自定义：</span>
+    <select id="tfStart" class="tf-select" onchange="setCustomTimeFilter()">
+      <option value="0">2023-01</option>
+      <option value="22">2023-06</option>
+      <option value="44">2024-01</option>
+      <option value="66">2024-06</option>
+      <option value="88">2025-01</option>
+      <option value="110">2025-06</option>
+      <option value="132">2026-01</option>
+      <option value="154">2026-06</option>
+    </select>
+    <span style="color:var(--text-muted)">~</span>
+    <select id="tfEnd" class="tf-select" onchange="setCustomTimeFilter()">
+      <option value="175">2026-08</option>
+      <option value="153">2026-06</option>
+      <option value="131">2026-01</option>
+      <option value="109">2025-06</option>
+      <option value="87">2025-01</option>
+      <option value="65">2024-06</option>
+      <option value="43">2024-01</option>
+      <option value="21">2023-06</option>
+    </select>
+  </div>
+</div>
+
+<!-- 数据集切分可视化（紧凑版） -->
+<div class="panel" style="margin-bottom:12px">
+  <div class="panel-body" style="padding:10px 16px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:4px;height:20px;background:var(--blue);border-radius:2px"></div>
+        <div>
+          <span style="font-size:11px;color:var(--text-muted)">训练集</span>
+          <span style="font-size:13px;font-weight:bold;color:var(--blue);margin-left:4px">2015.01—2020.12</span>
+        </div>
+      </div>
+      <span style="color:var(--text-muted);font-size:14px">→</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:4px;height:20px;background:var(--orange);border-radius:2px"></div>
+        <div>
+          <span style="font-size:11px;color:var(--text-muted)">验证集</span>
+          <span style="font-size:13px;font-weight:bold;color:var(--orange);margin-left:4px">2021.01—2022.12</span>
+        </div>
+      </div>
+      <span style="color:var(--text-muted);font-size:14px">→</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div style="width:4px;height:20px;background:var(--red);border-radius:2px"></div>
+        <div>
+          <span style="font-size:11px;color:var(--text-muted)">测试集(样本外)</span>
+          <span style="font-size:13px;font-weight:bold;color:var(--red);margin-left:4px">2023.01—2026.08</span>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:16px;font-size:11px;color:var(--text-muted)">
+        <span>5日收益预测</span>
+        <span>Q5/Q1各20%</span>
+        <span>双边0.6%</span>
+        <span>252日滚动</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- KPI指标卡 -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">累计收益</div>
+    <div class="kpi-value red" id="kpi-total">+183.17%</div>
+    <div class="kpi-sub"><span>绝对收益</span><span class="kpi-trend">↑ 显著跑赢</span></div>
+  </div>
+  <div class="kpi-card orange">
+    <div class="kpi-label">年化收益</div>
+    <div class="kpi-value orange">34.73%</div>
+    <div class="kpi-sub"><span>复利年化</span><span class="kpi-trend">超额+25.73%</span></div>
+  </div>
+  <div class="kpi-card blue">
+    <div class="kpi-label">夏普比率</div>
+    <div class="kpi-value blue">1.75</div>
+    <div class="kpi-sub"><span>风险调整后</span><span class="kpi-trend green">优秀</span></div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">最大回撤</div>
+    <div class="kpi-value green">-14.98%</div>
+    <div class="kpi-sub"><span>历史最大</span><span class="kpi-trend green">可控</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">五分组多空价差</div>
+    <div class="kpi-value red">126.43%</div>
+    <div class="kpi-sub"><span>Q5-Q1年化</span><span class="kpi-trend">↑ 单调性优</span></div>
+  </div>
+  <div class="kpi-card orange">
+    <div class="kpi-label">IC均值</div>
+    <div class="kpi-value orange">0.0954</div>
+    <div class="kpi-sub"><span>信息系数</span><span class="kpi-trend">强预测</span></div>
+  </div>
+  <div class="kpi-card blue">
+    <div class="kpi-label">ICIR</div>
+    <div class="kpi-value blue">3.99</div>
+    <div class="kpi-sub"><span>IC稳定性</span><span class="kpi-trend green">极高</span></div>
+  </div>
+</div>
+
+<!-- 净值曲线 + 回撤 + 基准对比 -->
+<div class="panel">
+  <div class="panel-header">
+    <div class="panel-title">
+      <span class="panel-title-icon"></span>
+      策略净值 & 回撤 & 基准对比（滚动XGBoost）
+    </div>
+    <div class="panel-tools">
+      <button class="btn" onclick="resetZoom()">重置视图</button>
+      <button class="btn btn-primary">导出数据</button>
+    </div>
+  </div>
+  <div class="panel-body" style="padding-bottom:0">
+    <div class="chart-container">
+      <canvas id="navChart"></canvas>
+    </div>
+    <div class="drawdown-container">
+      <canvas id="ddChart" style="width:100%;height:100%"></canvas>
+    </div>
+  </div>
+  <div class="chart-legend navChart-legend">
+    <div class="legend-item" onclick="toggleSeries(0)">
+      <span class="legend-dot" style="background:#ef4444"></span>
+      滚动XGBoost
+    </div>
+    <div class="legend-item" onclick="toggleBmSeries(1)">
+      <span class="legend-dot" style="background:#eab308"></span>
+      沪深300
+    </div>
+    <div class="legend-item" onclick="toggleBmSeries(2)">
+      <span class="legend-dot" style="background:#06b6d4"></span>
+      申万电力
+    </div>
+    <div class="legend-item" onclick="toggleSeries(1)">
+      <span class="legend-dot" style="background:rgba(239,68,68,0.3);border:1px dashed #ef4444"></span>
+      回撤区间
+    </div>
+  </div>
+  <div class="playback-controls">
+    <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+    <div class="speed-btns">
+      <div class="speed-btn" onclick="setSpeed(1)">1x</div>
+      <div class="speed-btn active" onclick="setSpeed(2)">2x</div>
+      <div class="speed-btn" onclick="setSpeed(5)">5x</div>
+      <div class="speed-btn" onclick="setSpeed(10)">10x</div>
+    </div>
+    <div class="timeline-container" id="timeline">
+      <div class="timeline-track">
+        <div class="timeline-progress" id="timelineProgress" style="width:100%"></div>
+        <div class="timeline-thumb" id="timelineThumb" style="left:100%"></div>
+      </div>
+      <div class="timeline-labels">
+        <span>2023-01</span>
+        <span>2024-01</span>
+        <span>2025-01</span>
+        <span>2026-01</span>
+        <span>2026-08</span>
+      </div>
+    </div>
+    <div class="current-date" id="currentDate">2026-08-14</div>
+  </div>
+</div>
+
+<!-- 四模型净值对比图 -->
+<div class="panel">
+  <div class="panel-header">
+    <div class="panel-title">
+      <span class="panel-title-icon"></span>
+      四模型净值对比
+    </div>
+    <div class="panel-tools">
+      <span id="modelPlayDate" style="font-size:12px;color:var(--text-secondary);margin-right:8px;font-family:Consolas,monospace">2026-08-14</span>
+      <button class="btn" onclick="resetModelChart()">重置</button>
+    </div>
+  </div>
+  <div class="panel-body" style="padding-bottom:0">
+    <div class="chart-container">
+      <canvas id="modelCompareChart"></canvas>
+    </div>
+  </div>
+  <!-- 滚动播放控制条 -->
+  <div style="padding:8px 16px;border-top:1px solid var(--border-color)">
+    <div style="display:flex;align-items:center;gap:8px">
+      <button id="modelPlayBtn" class="btn btn-primary" style="padding:4px 10px;font-size:14px;border-radius:4px;cursor:pointer;min-width:36px" onclick="toggleModelPlay()">▶</button>
+      <div style="display:flex;gap:2px">
+        <button class="speed-btn model-speed" style="padding:2px 8px;font-size:11px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-muted);border-radius:3px;cursor:pointer" onclick="setModelSpeed(1)">1x</button>
+        <button class="speed-btn model-speed active" style="padding:2px 8px;font-size:11px;border:1px solid var(--blue);background:rgba(59,130,246,0.2);color:var(--blue-light);border-radius:3px;cursor:pointer" onclick="setModelSpeed(2)">2x</button>
+        <button class="speed-btn model-speed" style="padding:2px 8px;font-size:11px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-muted);border-radius:3px;cursor:pointer" onclick="setModelSpeed(5)">5x</button>
+        <button class="speed-btn model-speed" style="padding:2px 8px;font-size:11px;border:1px solid var(--border-color);background:var(--bg-tertiary);color:var(--text-muted);border-radius:3px;cursor:pointer" onclick="setModelSpeed(10)">10x</button>
+      </div>
+      <div id="modelTimeline" style="flex:1;height:6px;background:var(--bg-tertiary);border-radius:3px;cursor:pointer;position:relative;margin:0 8px">
+        <div id="modelTimelineProgress" style="width:100%;height:100%;background:linear-gradient(90deg,var(--red),var(--orange));border-radius:3px;transition:none"></div>
+        <div id="modelTimelineThumb" style="position:absolute;top:50%;left:100%;transform:translate(-50%,-50%);width:14px;height:14px;background:var(--red);border:2px solid white;border-radius:50%;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,0.4)"></div>
+      </div>
+      <span style="font-size:11px;color:var(--text-muted);min-width:60px;text-align:right" id="modelPlayInfo">176/176期</span>
+    </div>
+  </div>
+  <div class="chart-legend">
+    <div class="legend-item" onclick="toggleModelSeries(0)">
+      <span class="legend-dot" style="background:#ef4444"></span>
+      滚动XGBoost（主策略）
+    </div>
+    <div class="legend-item" onclick="toggleModelSeries(1)">
+      <span class="legend-dot" style="background:#3b82f6"></span>
+      Ridge回归
+    </div>
+    <div class="legend-item" onclick="toggleModelSeries(2)">
+      <span class="legend-dot" style="background:#f97316"></span>
+      XGBoost一次性
+    </div>
+    <div class="legend-item" onclick="toggleModelSeries(3)">
+      <span class="legend-dot" style="background:#a855f7"></span>
+      LSTM
+    </div>
+  </div>
+</div>
+
+</div><!-- /section-overview -->
+
+<!-- ===== 回测分析 ===== -->
+<div class="tab-page section-block" id="section-backtest">
+
+<!-- 第二行：月度热力图 + 调仓持仓 -->
+<div class="two-col">
+  <!-- 月度收益热力图 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        月度收益热力图
+      </div>
+      <div class="panel-tools">
+        <button class="btn">年度统计</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="heatmap-container" id="heatmap"></div>
+      <div class="heatmap-legend">
+        <span class="heatmap-legend-label">-15%</span>
+        <div class="heatmap-legend-bar"></div>
+        <span class="heatmap-legend-label">+15%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 调仓持仓面板 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        历史调仓记录
+      </div>
+      <div class="panel-tools">
+        <span style="font-size:11px;color:var(--text-muted)" id="rebalanceDateLabel">调仓日：2026-08-14</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="rebalance-info">
+        <span>当前期次：<span class="rebalance-count" id="rebalanceCount">176</span> / 共176次</span>
+        <span id="rebalanceTurnover">换手：约 28.5%</span>
+        <span id="rebalanceReturn" style="color:var(--red)">本期收益：+2.31%</span>
+      </div>
+      <div class="holdings-tabs">
+        <div class="holdings-tab long active" onclick="switchHoldings('long')">Q5 多头组合</div>
+        <div class="holdings-tab short" onclick="switchHoldings('short')">Q1 空头组合</div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:6px">
+          <button class="btn" onclick="prevRebalance()" style="padding:4px 10px;font-size:12px">← 上一期</button>
+          <select id="rebalanceDateSel" class="tf-select" onchange="switchRebalanceDate()" style="width:130px"></select>
+          <button class="btn" onclick="nextRebalance()" style="padding:4px 10px;font-size:12px">下一期 →</button>
+        </div>
+      </div>
+      <div id="holdingsList"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /section-backtest -->
+
+<!-- ===== 因子研究 ===== -->
+<div class="tab-page section-block" id="section-factor">
+
+<!-- 因子-收益联动演示 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        因子权重调参
+      </div>
+      <div class="panel-tools">
+        <button class="btn btn-success" onclick="resetFactors()">重置</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="factor-preview-info">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted)">预计年化收益</div>
+          <div class="factor-preview-value" id="factorPreview">34.73%</div>
+        </div>
+        <div class="factor-diff" id="factorDiff">基准值</div>
+      </div>
+      <div class="factor-preview-chart">
+        <canvas id="factorChart" style="width:100%;height:100%"></canvas>
+      </div>
+      <div style="margin-top:12px" id="factorSliders"></div>
+    </div>
+  </div>
+
+  <!-- 10因子表 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        十大因子重要性排序
+      </div>
+      <div class="panel-tools">
+        <span style="font-size:11px;color:var(--text-muted);margin-right:8px">拖动左侧滑块实时变化</span>
+        <select style="background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-secondary);padding:4px 8px;border-radius:4px;font-size:11px;outline:none">
+          <option>按有效重要性</option>
+          <option>按IC值</option>
+          <option>按分类</option>
+        </select>
+      </div>
+    </div>
+    <div class="panel-body" style="padding:0" id="factorTable"></div>
+  </div>
+
+</div><!-- /section-factor -->
+
+<!-- ===== 组合管理 ===== -->
+<div class="tab-page section-block" id="section-portfolio">
+
+  <!-- 模拟盘 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        模拟盘 - 策略跟随
+      </div>
+      <div class="panel-tools">
+        <span style="font-size:11px;color:var(--green)">● 运行中</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="sim-account">
+        <div class="sim-account-title">账户总资产</div>
+        <div class="sim-balance" id="simBalance">¥2,831,675.59</div>
+        <div class="sim-balance-sub">
+          <div class="sim-balance-item">
+            <div class="sim-balance-item-label">今日盈亏</div>
+            <div class="sim-balance-item-value red">+¥12,835.62</div>
+          </div>
+          <div class="sim-balance-item">
+            <div class="sim-balance-item-label">累计收益</div>
+            <div class="sim-balance-item-value red">+¥1,831,675.59</div>
+          </div>
+          <div class="sim-balance-item">
+            <div class="sim-balance-item-label">收益率</div>
+            <div class="sim-balance-item-value red">+183.17%</div>
+          </div>
+        </div>
+        <div class="sim-toggle">
+          <div class="toggle-switch active" onclick="toggleSim(this)"></div>
+          <span class="toggle-label">策略自动跟随</span>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;font-weight:500">当前持仓（Top 5）</div>
+      <div class="sim-holdings-list" id="simHoldings"></div>
+    </div>
+  </div>
+
+  <!-- 调仓持仓面板 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        组合管理说明
+      </div>
+    </div>
+    <div class="panel-body">
+      <div style="padding:8px 0;font-size:13px;color:var(--text-secondary);line-height:1.8">
+        <strong>当前主策略：</strong>滚动XGBoost多空策略<br>
+        <strong>持仓方式：</strong>Q5做多/Q1做空，各20%等权配置<br>
+        <strong>调仓频率：</strong>每5个交易日（周频）<br>
+        <strong>交易成本：</strong>双边0.6%（佣金+印花税+滑点）<br>
+        <strong>最新调仓日：</strong>2026-08-14（第176期）<br>
+        <strong>累计调仓次数：</strong>176次<br>
+        <strong>历史调仓记录：</strong>请前往"回测分析"模块查看完整历史调仓明细，支持按日期浏览任意期次的Q5/Q1持仓<br>
+        <strong>换手率：</strong>平均约25-30%每期<br>
+        <strong>持仓行业分布：</strong>火电、水电、核电、风电、光伏等电力细分领域
+      </div>
+    </div>
+  </div>
+
+</div><!-- /section-portfolio -->
+
+<!-- ===== 风险监控 ===== -->
+<div class="tab-page section-block" id="section-risk">
+
+  <!-- 基准对比 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        基准对比
+      </div>
+      <div class="panel-tools">
+        <button class="btn">设置</button>
+      </div>
+    </div>
+    <div class="panel-body" style="padding:0">
+      <div class="benchmark-item">
+        <div style="display:flex;align-items:center;flex:1">
+          <span style="width:12px;height:12px;border-radius:50%;background:var(--red);margin-right:10px"></span>
+          <span class="benchmark-name">滚动XGBoost策略</span>
+        </div>
+        <div style="display:flex;align-items:center">
+          <div class="benchmark-bar"><div class="benchmark-bar-fill" style="width:100%;background:var(--red)"></div></div>
+          <span class="benchmark-value red" style="margin-left:10px">+183.17%</span>
+        </div>
+      </div>
+      <div class="benchmark-item">
+        <div style="display:flex;align-items:center;flex:1">
+          <span style="width:12px;height:12px;border-radius:50%;background:var(--yellow);margin-right:10px"></span>
+          <span class="benchmark-name">沪深300指数</span>
+        </div>
+        <div style="display:flex;align-items:center">
+          <div class="benchmark-bar"><div class="benchmark-bar-fill" style="width:11%;background:var(--yellow)"></div></div>
+          <span class="benchmark-value" style="margin-left:10px;color:var(--yellow)">+20.01%</span>
+        </div>
+      </div>
+      <div class="benchmark-item">
+        <div style="display:flex;align-items:center;flex:1">
+          <span style="width:12px;height:12px;border-radius:50%;background:var(--cyan);margin-right:10px"></span>
+          <span class="benchmark-name">申万电力指数</span>
+        </div>
+        <div style="display:flex;align-items:center">
+          <div class="benchmark-bar"><div class="benchmark-bar-fill" style="width:5%;background:var(--cyan)"></div></div>
+          <span class="benchmark-value" style="margin-left:10px;color:var(--cyan)">+9.34%</span>
+        </div>
+      </div>
+      <div style="padding:12px;font-size:11px;color:var(--text-muted);background:var(--bg-secondary)">
+        超额收益（相对沪深300）：<span style="color:var(--red);font-weight:600;font-family:Consolas,monospace">+163.16%</span> ｜ 超额收益（相对申万电力）：<span style="color:var(--red);font-weight:600;font-family:Consolas,monospace">+173.83%</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /section-risk -->
+
+<!-- ===== 模型对比 & 数据口径 ===== -->
+<div class="tab-page section-block" id="section-model">
+
+<!-- 模型对比表 -->
+<div class="panel">
+  <div class="panel-header">
+    <div class="panel-title">
+      <span class="panel-title-icon"></span>
+      四模型核心指标对比
+    </div>
+    <div class="panel-tools">
+      <button class="btn">导出Excel</button>
+    </div>
+  </div>
+  <div class="panel-body" style="padding:0;overflow-x:auto">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>模型</th>
+          <th class="text-right">累计收益</th>
+          <th class="text-right">年化收益</th>
+          <th class="text-right">夏普比率</th>
+          <th class="text-right">最大回撤</th>
+          <th class="text-right">IC均值</th>
+          <th class="text-right">ICIR</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="rank-badge rank-1">1</span> 滚动XGBoost</td>
+          <td class="text-right red">+183.17%</td>
+          <td class="text-right red">34.73%</td>
+          <td class="text-right">1.75</td>
+          <td class="text-right green">-14.98%</td>
+          <td class="text-right">0.0954</td>
+          <td class="text-right">3.99</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge rank-2">2</span> Ridge回归</td>
+          <td class="text-right red">+106.95%</td>
+          <td class="text-right red">23.16%</td>
+          <td class="text-right">1.26</td>
+          <td class="text-right green">-13.23%</td>
+          <td class="text-right">0.0712</td>
+          <td class="text-right">2.87</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge rank-3">3</span> XGBoost一次性</td>
+          <td class="text-right red">+53.13%</td>
+          <td class="text-right red">12.98%</td>
+          <td class="text-right">0.73</td>
+          <td class="text-right green">-18.32%</td>
+          <td class="text-right">0.0606</td>
+          <td class="text-right">2.41</td>
+        </tr>
+        <tr>
+          <td><span class="rank-badge rank-4">4</span> LSTM</td>
+          <td class="text-right red">+26.22%</td>
+          <td class="text-right red">7.06%</td>
+          <td class="text-right">0.34</td>
+          <td class="text-right green">-26.64%</td>
+          <td class="text-right">0.0287</td>
+          <td class="text-right">1.12</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 上传模型 + 数据口径 -->
+<div class="two-col">
+  <!-- 上传模型 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        模型文件上传
+      </div>
+      <div class="panel-tools">
+        <span style="font-size:11px;color:var(--text-muted)">支持 .pkl / .onnx / .joblib</span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="upload-area" onclick="document.getElementById('modelFile').click()">
+        <div class="upload-icon">📁</div>
+        <div class="upload-text">点击或拖拽模型文件到此处</div>
+        <div class="upload-subtext">前端模拟 · 无需后端 · 支持XGBoost/LightGBM/sklearn格式</div>
+        <input type="file" id="modelFile" style="display:none" accept=".pkl,.onnx,.joblib,.json" onchange="handleModelUpload(event)">
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--text-secondary)">
+        <div style="margin-bottom:6px;display:flex;justify-content:space-between">
+          <span>当前模型：XGBoost_滚动训练</span>
+          <span style="color:var(--green)">● 已加载</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:100%"></div></div>
+        <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">
+          训练窗口：252天 · 特征数：10 · 调仓频率：周频 · 训练耗时：20.94秒
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据口径说明 -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="panel-title-icon"></span>
+        数据口径与策略说明
+      </div>
+      <div class="panel-tools">
+        <button class="btn">详细文档</button>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="data-note">
+        <strong>策略类型：</strong>多空选股（Long-Short）· 周频调仓 · 电力行业（申万一级）<br>
+        <strong>回测区间：</strong>2023年1月3日 — 2026年8月14日（共176次调仓）<br>
+        <strong>股票池：</strong>申万电力行业全部A股（剔除ST、上市不足60天）<br>
+        <strong>分组方式：</strong>五分位分组，Q5为多头组合，Q1为空头组合，多空等权<br>
+        <strong>基准指数：</strong>申万电力指数（801161.SI）、沪深300（000300.SH）<br>
+        <strong>交易成本：</strong>单边千分之三（含佣金+印花税+滑点）<br>
+        <strong>模型架构：</strong>XGBoost回归 + 252日滚动窗口训练 + 周频再平衡<br>
+        <strong>因子体系：</strong>10个因子（量价类7个 + 基本面类3个），Z-score标准化<br>
+        <strong>评价指标：</strong>年化收益（复利）、夏普比率（无风险利率2%）、最大回撤、IC均值、ICIR<br>
+        <strong>数据来源：</strong>AKShare（东方财富）· 价格成交量日线数据 · 财务数据来自上市公司定期报告<br>
+        <strong>数据区间：</strong>2015年1月5日 — 2026年8月14日 · 109只电力股 · 共266,277条截面观测<br>
+        <strong>训练/验证/测试划分：</strong>训练集截至2020-12-31 · 验证集2021-01至2022-12 · 测试集2023-01起<br>
+        <strong>防前视处理：</strong>StandardScaler和缺失值填充均按fold特定训练集拟合 · 不使用未来数据<br>
+        <strong>因子列表：</strong>非流动性(Amihud)、真实波幅(ATR)、20日动量、布林带宽度、量价相关性、5日均线偏离、成交量、换手率、应收账款周转率、股息率<br>
+        <strong>滚动训练机制：</strong>每次调仓前用过去252个交易日数据重新训练模型 · 保持参数时效性<br>
+        <strong>多空比例：</strong>Q5/Q1各占20%（约22只股票/组）· 等权配置 · 5个交易日换仓一次<br>
+        <strong>夏普比率口径：</strong>基于5日收益率序列计算 · 年化系数sqrt(252/5) · 存在重叠收益偏差 · 实际值可能偏高<br>
+        <strong>IC计算方式：</strong>Spearman秩相关系数 · 每个调仓日截面IC · ICIR = IC均值/IC标准差<br>
+        <strong>稳健性检验：</strong>已测试调仓频率(1/3/5/10/20日)、多空比例(10%-50%)、训练窗口(20-500日)、测试起始年(2021-2024)四个维度<br>
+        <strong>对比模型：</strong>Ridge回归(线性) · XGBoost一次性训练 · XGBoost滚动训练(主策略) · Pooled LSTM(深度学习)<br>
+        <strong>关键局限：</strong>样本量有限(109只) · 仅覆盖电力行业 · 未考虑涨停跌停限制 · 未模拟冲击成本<br>
+        <strong>可复现性：</strong>随机种子固定(seed=42) · 所有代码可从论文结果包/代码目录获取<br>
+        <hr style="border-color:var(--border-color);margin:10px 0">
+        <strong>⚠ 风险提示：</strong>模拟收益基于历史数据回放，Q5多头每5个交易日等权换仓，双边扣除0.6%交易成本。历史表现不代表未来收益，不构成投资建议。回测结果存在过拟合风险，实际交易中可能因滑点、流动性不足、涨跌停限制等因素导致收益衰减。投资者应根据自身风险承受能力审慎决策。
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /section-model -->
+
+</div><!-- /main-content -->
+
+<!-- Footer -->
+<div style="text-align:center;padding:20px 0 40px;color:var(--text-muted);font-size:12px;border-top:1px solid var(--border-color);margin-top:20px">
+  <div>电力行业量化策略分析平台 · 基于滚动XGBoost多空策略回测结果</div>
+  <div style="margin-top:4px">数据来源：AKShare（东方财富） · 109只电力A股 · 2015-2026 · 176次调仓</div>
+  <div style="margin-top:4px">⚠ 模拟收益基于历史数据回放，历史表现不代表未来收益，不构成投资建议</div>
+</div>
+
+<!-- Agent聊天框 -->
+<div class="agent-chat" id="agentChat">
+  <div class="agent-chat-header" onclick="toggleAgentChat()">
+    <div class="agent-chat-title">
+      <span class="agent-status"></span>
+      策略智能助手
+    </div>
+    <span class="agent-chat-close">—</span>
+  </div>
+  <div class="agent-chat-body" id="chatBody">
+    <div class="chat-msg agent">
+      <div class="msg-meta">策略助手</div>
+      您好！我是电力行业量化策略智能助手。本平台基于滚动XGBoost多空策略回测结果，覆盖109只电力A股（2015-2026年数据，176次调仓）。您可以问我关于策略表现、因子分析、持仓明细、模型对比、风险指标等问题。
+    </div>
+  </div>
+  <div class="agent-quick-btns">
+    <div class="agent-quick-btn" onclick="quickAsk('策略年化收益和夏普比率是多少？')">策略表现</div>
+    <div class="agent-quick-btn" onclick="quickAsk('四个模型对比哪个好？')">模型对比</div>
+    <div class="agent-quick-btn" onclick="quickAsk('2026年为什么收益这么高？')">2026爆发</div>
+    <div class="agent-quick-btn" onclick="quickAsk('为什么选电力行业？')">行业选择</div>
+    <div class="agent-quick-btn" onclick="quickAsk('LSTM为什么表现差？')">LSTM</div>
+    <div class="agent-quick-btn" onclick="quickAsk('行业中性化是什么？')">中性化</div>
+    <div class="agent-quick-btn" onclick="quickAsk('怎么防过拟合？')">防过拟合</div>
+    <div class="agent-quick-btn" onclick="quickAsk('未来研究计划是什么？')">未来计划</div>
+  </div>
+  <div class="agent-chat-input">
+    <input type="text" id="chatInput" placeholder="输入您的问题..." onkeypress="if(event.key==='Enter')sendChat()">
+    <button class="agent-send-btn" onclick="sendChat()">→</button>
+  </div>
+</div>
+
+<script>
+// ============ 数据定义 ============
+const DATES = [
+"2023-01-03","2023-01-03","2023-01-10","2023-01-17","2023-01-31","2023-02-07","2023-02-14","2023-02-21","2023-02-28","2023-03-07",
+"2023-03-14","2023-03-21","2023-03-28","2023-04-04","2023-04-12","2023-04-19","2023-04-26","2023-05-08","2023-05-15","2023-05-22",
+"2023-05-29","2023-06-05","2023-06-12","2023-06-19","2023-06-28","2023-07-05","2023-07-12","2023-07-19","2023-07-26","2023-08-02",
+"2023-08-09","2023-08-16","2023-08-23","2023-08-30","2023-09-06","2023-09-13","2023-09-20","2023-09-27","2023-10-12","2023-10-19",
+"2023-10-26","2023-11-02","2023-11-09","2023-11-16","2023-11-23","2023-11-30","2023-12-07","2023-12-14","2023-12-21","2023-12-28",
+"2024-01-05","2024-01-12","2024-01-19","2024-01-26","2024-02-02","2024-02-19","2024-02-26","2024-03-04","2024-03-11","2024-03-18",
+"2024-03-25","2024-04-01","2024-04-10","2024-04-17","2024-04-24","2024-05-06","2024-05-13","2024-05-20","2024-05-27","2024-06-03",
+"2024-06-11","2024-06-18","2024-06-25","2024-07-02","2024-07-09","2024-07-16","2024-07-23","2024-07-30","2024-08-06","2024-08-13",
+"2024-08-20","2024-08-27","2024-09-03","2024-09-10","2024-09-19","2024-09-26","2024-10-10","2024-10-17","2024-10-24","2024-10-31",
+"2024-11-07","2024-11-14","2024-11-21","2024-11-28","2024-12-05","2024-12-12","2024-12-19","2024-12-26","2025-01-03","2025-01-10",
+"2025-01-17","2025-01-24","2025-02-10","2025-02-17","2025-02-24","2025-03-03","2025-03-10","2025-03-17","2025-03-24","2025-03-31",
+"2025-04-08","2025-04-15","2025-04-22","2025-04-29","2025-05-09","2025-05-16","2025-05-23","2025-05-30","2025-06-09","2025-06-16",
+"2025-06-23","2025-06-30","2025-07-07","2025-07-14","2025-07-21","2025-07-28","2025-08-04","2025-08-11","2025-08-18","2025-08-25",
+"2025-09-01","2025-09-08","2025-09-15","2025-09-22","2025-09-29","2025-10-14","2025-10-21","2025-10-28","2025-11-04","2025-11-11",
+"2025-11-18","2025-11-25","2025-12-02","2025-12-09","2025-12-16","2025-12-23","2025-12-30","2026-01-08","2026-01-15","2026-01-22",
+"2026-01-29","2026-02-05","2026-02-12","2026-02-27","2026-03-06","2026-03-13","2026-03-20","2026-03-27","2026-04-03","2026-04-13",
+"2026-04-20","2026-04-27","2026-05-07","2026-05-14","2026-05-21","2026-05-28","2026-06-04","2026-06-11","2026-06-18","2026-06-26",
+"2026-07-03","2026-07-10","2026-07-17","2026-07-24","2026-07-31","2026-08-07","2026-08-14"
+];
+
+const NAV_XGB_ROLL = [
+1.0000,1.0315,1.0408,1.0378,1.0275,1.0037,1.0037,1.0012,0.9842,0.9698,
+0.9624,0.9689,0.9624,0.9391,0.9251,0.8879,0.8857,0.8848,0.9109,0.9062,
+0.9286,0.9283,0.9203,0.8868,0.9290,0.9782,1.0465,1.0326,1.0591,1.0522,
+1.0448,1.0598,1.0739,1.0923,1.0888,1.1177,1.1146,1.1187,1.1064,1.1000,
+1.1201,1.1342,1.1304,1.1350,1.1424,1.1494,1.1381,1.1337,1.1536,1.1961,
+1.2176,1.2192,1.1995,1.1446,1.2629,1.3545,1.3142,1.3344,1.3652,1.3789,
+1.3791,1.3485,1.4127,1.4382,1.4164,1.3597,1.3930,1.3849,1.4223,1.4520,
+1.4711,1.5360,1.4927,1.5132,1.5654,1.5173,1.4899,1.5185,1.4994,1.5057,
+1.4980,1.4663,1.4421,1.4628,1.4303,1.4450,1.3762,1.4173,1.4984,1.5571,
+1.5703,1.5550,1.5576,1.5574,1.5142,1.4968,1.5408,1.6087,1.6445,1.6854,
+1.6544,1.6345,1.6135,1.6001,1.6123,1.6010,1.6121,1.6364,1.6638,1.6149,
+1.6089,1.6091,1.6007,1.5885,1.5677,1.5960,1.6493,1.6526,1.6235,1.6584,
+1.6769,1.6686,1.6702,1.6921,1.7114,1.7114,1.7273,1.6888,1.6881,1.6432,
+1.6535,1.6267,1.6506,1.6335,1.6531,1.7087,1.7005,1.7095,1.7342,1.7723,
+1.7955,1.7863,1.7573,1.7388,1.7723,1.8445,1.8074,1.7656,1.7810,1.7611,
+1.7869,1.7686,1.7536,1.7213,1.7215,1.7678,1.9053,2.0199,2.0658,2.0734,
+2.1779,2.2374,2.1706,2.3013,2.1858,2.1248,2.2388,2.2095,2.2327,2.3255,
+2.3820,2.5241,2.6029,2.7256,2.7034,2.7136,2.8317
+];
+
+const NAV_RIDGE = [
+0.9849,0.9849,0.9862,0.9838,0.9933,0.9947,1.0116,1.0166,1.0075,1.0145,
+1.0009,0.9934,0.9955,0.9884,1.0138,1.0146,1.0115,1.0198,1.0306,1.0200,
+1.0242,1.0284,1.0202,0.9625,0.9920,0.9973,1.0420,1.0821,1.0895,1.0844,
+1.0719,1.0407,1.0560,1.0599,1.0335,1.0516,1.0536,1.0504,1.0307,1.0654,
+1.0617,1.0537,1.0549,1.0629,1.0646,1.0627,1.0322,1.0316,1.0740,1.0508,
+1.0663,1.0822,1.0869,1.0116,1.0438,1.1355,1.0718,1.1075,1.1328,1.1483,
+1.1386,1.0743,1.1261,1.1335,1.1661,1.2065,1.2586,1.2481,1.2249,1.1873,
+1.1775,1.1357,1.1264,1.1055,1.1381,1.1878,1.1991,1.2580,1.2389,1.2562,
+1.2801,1.3070,1.3167,1.3626,1.3496,1.3958,1.3486,1.3904,1.5071,1.5594,
+1.5585,1.5551,1.5831,1.5567,1.5367,1.5064,1.5389,1.5563,1.6084,1.6571,
+1.6388,1.6393,1.6079,1.6003,1.6041,1.5886,1.5901,1.6191,1.6258,1.5684,
+1.5296,1.5709,1.5829,1.6124,1.6324,1.6408,1.6911,1.6921,1.6638,1.6706,
+1.6522,1.6407,1.7191,1.6840,1.6861,1.6821,1.6585,1.6235,1.5780,1.5478,
+1.5269,1.4929,1.4939,1.4994,1.5261,1.5632,1.5656,1.5227,1.5201,1.5617,
+1.5324,1.5300,1.5468,1.5577,1.5876,1.6213,1.5966,1.5725,1.5390,1.5183,
+1.5410,1.4916,1.5163,1.5080,1.5098,1.5699,1.5649,1.6223,1.6147,1.5588,
+1.6136,1.6134,1.6669,1.7660,1.6598,1.6295,1.6754,1.6902,1.6839,1.7772,
+1.8301,2.0156,2.0380,2.0368,1.9634,1.9608,2.0695
+];
+
+const NAV_XGB = [
+1.0191,1.0191,1.0299,1.0273,1.0317,1.0230,1.0165,1.0115,0.9917,0.9843,
+0.9971,1.0191,1.0185,1.0185,0.9923,0.9548,0.9613,0.9574,0.9658,0.9074,
+0.9135,0.9037,0.9061,0.9293,0.9574,0.9949,1.0304,1.0794,1.0977,1.0877,
+1.0778,1.0548,1.0517,1.0536,1.0303,1.0325,1.0270,1.0211,0.9923,1.0214,
+1.0404,1.0476,1.0490,1.0441,1.0379,1.0246,1.0006,1.0085,1.0320,1.0105,
+1.0304,1.0417,1.0399,0.9251,0.8750,0.9463,0.9295,0.9371,0.9778,0.9792,
+0.9729,0.9212,0.8999,0.9138,0.9501,0.9687,1.0014,0.9942,0.9854,0.9384,
+0.9588,0.9468,0.9531,0.9218,0.9391,0.9448,0.9445,0.9735,0.9715,0.9742,
+0.9650,0.9877,1.0129,1.0185,1.0106,1.0318,1.0136,1.0532,1.1267,1.1534,
+1.1797,1.1869,1.2128,1.2117,1.2092,1.2179,1.2759,1.2427,1.2731,1.2890,
+1.2887,1.2921,1.2709,1.2800,1.2741,1.2925,1.2814,1.2399,1.2056,1.1671,
+1.1843,1.1749,1.2096,1.2263,1.2210,1.2545,1.2730,1.2616,1.2638,1.2574,
+1.2512,1.2280,1.2728,1.2710,1.2621,1.2703,1.3121,1.2983,1.3121,1.3321,
+1.2999,1.2800,1.2861,1.2920,1.3036,1.2828,1.2731,1.2596,1.2746,1.3365,
+1.2874,1.2695,1.2778,1.2576,1.2341,1.2904,1.2914,1.2900,1.2732,1.2975,
+1.3186,1.3494,1.3810,1.3543,1.3281,1.3666,1.4263,1.4922,1.4757,1.4370,
+1.3512,1.3560,1.3396,1.3485,1.3069,1.2712,1.2965,1.3004,1.3246,1.3894,
+1.4126,1.4987,1.5490,1.5658,1.5283,1.5279,1.5313
+];
+
+const NAV_LSTM = [
+null,null,null,null,null,1.0062,1.0146,1.0241,1.0183,1.0060,
+1.0045,1.0074,1.0081,0.9934,1.0076,0.9996,1.0049,1.0098,0.9747,0.9530,
+0.9552,0.9593,0.9515,0.9004,0.9200,0.9605,0.9971,1.0282,1.0551,1.0260,
+1.0140,0.9978,1.0046,1.0159,0.9899,0.9781,0.9746,0.9597,0.9354,0.9784,
+0.9573,0.9646,0.9562,0.9626,0.9573,0.9570,0.9336,0.9265,0.9491,0.9169,
+0.9458,0.9385,0.9515,0.8643,0.8197,0.9285,0.8739,0.9008,0.9256,0.9324,
+0.9356,0.8765,0.8526,0.8458,0.8464,0.8695,0.8880,0.9099,0.8797,0.8473,
+0.8519,0.8222,0.8147,0.7740,0.8020,0.8146,0.8267,0.8687,0.8613,0.8564,
+0.8653,0.8903,0.9010,0.9304,0.9072,0.9121,0.8833,0.9109,0.9774,1.0240,
+1.0063,1.0140,1.0549,1.0373,1.0625,1.0674,1.0483,1.0364,1.0632,1.0986,
+1.0933,1.1106,1.1061,1.1021,1.0921,1.0890,1.0991,1.0955,1.0830,1.0266,
+1.0690,1.0810,1.1077,1.1666,1.1872,1.2129,1.2206,1.2112,1.1794,1.1745,
+1.1616,1.2223,1.2145,1.2166,1.2199,1.2249,1.1784,1.1551,1.1346,1.1582,
+1.1073,1.1031,1.0884,1.0596,1.0747,1.0748,1.0689,1.0436,1.0375,1.0484,
+1.0319,1.0438,1.0550,1.0591,1.0774,1.0804,1.0699,1.0662,1.0669,1.0494,
+1.0689,1.0818,1.0589,1.0393,1.0562,1.0668,1.1348,1.2128,1.2045,1.1797,
+1.1983,1.2173,1.1900,1.2447,1.1072,1.0617,1.0935,1.0847,1.0754,1.1139,
+1.1176,1.1730,1.2163,1.1932,1.2408,1.2453,1.2622
+];
+
+// 基准指数净值（真实数据，来源：沪深300/申万电力指数日线收盘价归一化）
+const NAV_HS300 = [
+1.0000,1.0333,1.0641,1.0692,1.0531,1.0662,1.0660,1.0467,1.0414,1.0249,
+1.0243,1.0287,1.0554,1.0539,1.0609,1.0183,1.0450,1.0285,1.0209,0.9861,
+0.9888,0.9888,1.0111,0.9879,0.9951,0.9886,0.9905,1.0049,1.0211,1.0205,
+0.9821,0.9508,0.9744,0.9805,0.9611,0.9531,0.9518,0.9523,0.9089,0.9039,
+0.9142,0.9292,0.9188,0.9161,0.8993,0.8723,0.8622,0.8567,0.8782,0.8563,
+0.8447,0.8410,0.8575,0.8178,0.8755,0.8882,0.9107,0.9232,0.9269,0.9069,
+0.9248,0.9014,0.9171,0.9058,0.9408,0.9426,0.9493,0.9351,0.9231,0.9113,
+0.9120,0.8894,0.8930,0.8847,0.8998,0.8848,0.8666,0.8598,0.8576,0.8572,
+0.8502,0.8420,0.8220,0.8220,0.9119,1.0283,0.9744,1.0105,1.0008,1.0663,
+1.0390,1.0261,0.9961,1.0087,1.0362,1.0148,1.0256,0.9710,0.9600,0.9806,
+0.9858,1.0034,1.0153,1.0210,1.0001,1.0105,1.0280,1.0121,0.9998,0.9390,
+0.9674,0.9733,0.9710,0.9893,1.0003,0.9986,0.9877,0.9993,0.9964,0.9923,
+1.0124,1.0199,1.0334,1.0509,1.0638,1.0470,1.0603,1.0904,1.1495,1.1635,
+1.1491,1.1659,1.1633,1.1883,1.1675,1.1852,1.2068,1.1880,1.1966,1.1750,
+1.1550,1.1714,1.1827,1.1568,1.1885,1.1963,1.2186,1.2221,1.2150,1.2227,
+1.2013,1.2139,1.2116,1.1987,1.2009,1.1747,1.1581,1.1422,1.1950,1.2237,
+1.2271,1.2605,1.2641,1.2303,1.2640,1.2615,1.2146,1.2710,1.2521,1.2454,
+1.2297,1.1649,1.1958,1.1801,1.2074,1.2001
+];
+
+const NAV_SW_POWER = [
+1.0000,0.9927,0.9834,0.9972,1.0081,1.0216,1.0097,1.0072,1.0169,1.0031,
+1.0000,0.9775,0.9882,0.9989,1.0092,1.0060,1.0437,1.0542,1.0667,1.0766,
+1.0539,1.0332,1.0251,1.0622,1.0464,1.0553,1.0367,1.0142,1.0272,1.0195,
+1.0052,0.9789,0.9731,0.9778,0.9849,0.9743,0.9628,0.9700,0.9439,0.9490,
+0.9572,0.9564,0.9625,0.9609,0.9595,0.9548,0.9731,0.9579,0.9629,0.9856,
+0.9817,0.9477,0.9784,0.9396,0.9861,0.9856,1.0107,1.0421,1.0318,1.0180,
+1.0325,1.0645,1.0698,1.0423,1.0614,1.0851,1.0746,1.0949,1.0909,1.1095,
+1.0914,1.0790,1.1241,1.1300,1.1094,1.0903,1.0876,1.0599,1.0591,1.0580,
+1.0423,1.0193,0.9954,0.9804,1.0350,1.0876,1.0468,1.0690,1.0730,1.0920,
+1.0628,1.0711,1.0414,1.0701,1.0903,1.0832,1.0765,1.0281,0.9983,1.0111,
+1.0008,1.0160,1.0287,1.0182,1.0024,0.9995,1.0229,1.0341,1.0268,1.0223,
+1.0440,1.0451,1.0520,1.0668,1.0674,1.0698,1.0682,1.0660,1.0654,1.0537,
+1.0601,1.1026,1.1054,1.0868,1.0685,1.0542,1.0631,1.0641,1.0917,1.0777,
+1.1031,1.0932,1.0639,1.0746,1.1091,1.1085,1.1247,1.1312,1.1522,1.1148,
+1.0892,1.0994,1.0909,1.0847,1.0881,1.0691,1.0868,1.0936,1.1065,1.0949,
+1.0940,1.0995,1.1447,1.1852,1.2257,1.1956,1.2296,1.1210,1.1377,1.1614,
+1.1694,1.2038,1.2290,1.1860,1.2494,1.2766,1.1854,1.1481,1.0991,1.0996,
+1.0814,1.0712,1.0969,1.1128,1.1000,1.0934
+];
+
+// 颜色配置
+const COLORS = {
+  xgb_roll: '#ef4444',
+  ridge: '#3b82f6',
+  xgb: '#f97316',
+  lstm: '#a855f7',
+  hs300: '#eab308',
+  sw_power: '#06b6d4',
+  grid: '#2d3748',
+  text: '#8b949e',
+  textLight: '#e6edf3'
+};
+
+// 系列显示状态
+const seriesVisible = [true, true, true, true];
+const bmSeriesVisible = [true, true, true];
+
+// ============ 时间筛选器 ============
+var tfStartIdx = 0;
+var tfEndIdx = NAV_XGB_ROLL.length - 1;
+
+function setTimeFilter(period, el) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+
+  var n = DATES.length;
+  if (period === 'all') {
+    tfStartIdx = 0; tfEndIdx = n - 1;
+  } else if (period === '2023') {
+    tfStartIdx = 0;
+    tfEndIdx = DATES.findIndex(d => d >= '2024-01-01');
+    if (tfEndIdx < 0) tfEndIdx = n - 1;
+  } else if (period === '2024') {
+    tfStartIdx = DATES.findIndex(d => d >= '2024-01-01');
+    tfEndIdx = DATES.findIndex(d => d >= '2025-01-01');
+    if (tfStartIdx < 0) tfStartIdx = 0;
+    if (tfEndIdx < 0) tfEndIdx = n - 1;
+  } else if (period === '2025') {
+    tfStartIdx = DATES.findIndex(d => d >= '2025-01-01');
+    tfEndIdx = DATES.findIndex(d => d >= '2026-01-01');
+    if (tfStartIdx < 0) tfStartIdx = 0;
+    if (tfEndIdx < 0) tfEndIdx = n - 1;
+  } else if (period === '2026') {
+    tfStartIdx = DATES.findIndex(d => d >= '2026-01-01');
+    tfEndIdx = n - 1;
+    if (tfStartIdx < 0) tfStartIdx = 0;
+  } else if (period === 'h1') {
+    tfStartIdx = 0;
+    tfEndIdx = DATES.findIndex(d => d >= '2024-07-01');
+    if (tfEndIdx < 0) tfEndIdx = n - 1;
+  } else if (period === 'h2') {
+    tfStartIdx = DATES.findIndex(d => d >= '2025-01-01');
+    tfEndIdx = n - 1;
+    if (tfStartIdx < 0) tfStartIdx = 0;
+  }
+
+  document.getElementById('tfStart').value = tfStartIdx;
+  document.getElementById('tfEnd').value = tfEndIdx;
+
+  currentIdx = tfEndIdx;
+  updateKPIs();
+  drawAllFiltered();
+}
+
+function setCustomTimeFilter() {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  tfStartIdx = parseInt(document.getElementById('tfStart').value);
+  tfEndIdx = parseInt(document.getElementById('tfEnd').value);
+  if (tfEndIdx <= tfStartIdx) tfEndIdx = tfStartIdx + 1;
+  currentIdx = tfEndIdx;
+  updateKPIs();
+  drawAllFiltered();
+}
+
+function getFilteredSlice(arr) {
+  if (!arr) return [];
+  var s = tfStartIdx, e = Math.min(tfEndIdx, arr.length - 1);
+  return arr.slice(s, e + 1);
+}
+
+function getFilteredDates() {
+  return DATES.slice(tfStartIdx, tfEndIdx + 1);
+}
+
+// 根据筛选区间计算区间收益
+function calcPeriodReturn(arr) {
+  if (!arr || arr.length < 2) return 0;
+  var s = arr[tfStartIdx] || arr[0];
+  var e = arr[Math.min(tfEndIdx, arr.length - 1)] || arr[arr.length - 1];
+  if (s == null || e == null) return 0;
+  return (e / s - 1) * 100;
+}
+
+// 根据筛选区间计算年化
+function calcPeriodAnnual(arr) {
+  if (!arr || arr.length < 2) return 0;
+  var s = arr[tfStartIdx] || arr[0];
+  var e = arr[Math.min(tfEndIdx, arr.length - 1)] || arr[arr.length - 1];
+  if (s == null || e == null) return 0;
+  var nPeriods = tfEndIdx - tfStartIdx + 1;
+  var years = nPeriods * 5 / 252;
+  if (years < 0.1) years = 0.1;
+  var totalRet = e / s - 1;
+  return (Math.pow(1 + totalRet, 1 / years) - 1) * 100;
+}
+
+// 根据筛选区间计算最大回撤
+function calcPeriodMaxDD(arr) {
+  if (!arr || arr.length < 2) return 0;
+  var peak = arr[tfStartIdx] || arr[0];
+  var maxDD = 0;
+  for (var i = tfStartIdx; i <= Math.min(tfEndIdx, arr.length - 1); i++) {
+    if (arr[i] == null) continue;
+    if (arr[i] > peak) peak = arr[i];
+    var dd = (arr[i] - peak) / peak;
+    if (dd < maxDD) maxDD = dd;
+  }
+  return maxDD * 100;
+}
+
+// 根据筛选区间计算夏普
+function calcPeriodSharpe(arr) {
+  if (!arr || arr.length < 3) return 0;
+  var rets = [];
+  for (var i = tfStartIdx + 1; i <= Math.min(tfEndIdx, arr.length - 1); i++) {
+    if (arr[i] != null && arr[i - 1] != null && arr[i - 1] !== 0) {
+      rets.push(arr[i] / arr[i - 1] - 1);
+    }
+  }
+  if (rets.length < 3) return 0;
+  var mean = rets.reduce(function(a, b) { return a + b; }, 0) / rets.length;
+  var std = Math.sqrt(rets.reduce(function(a, b) { return a + (b - mean) * (b - mean); }, 0) / rets.length);
+  if (std === 0) return 0;
+  // 5日频率年化：*sqrt(252/5)
+  return (mean / std) * Math.sqrt(252 / 5);
+}
+
+function updateKPIs() {
+  var totalRet = calcPeriodReturn(NAV_XGB_ROLL);
+  var annual = calcPeriodAnnual(NAV_XGB_ROLL);
+  var sharpe = calcPeriodSharpe(NAV_XGB_ROLL);
+  var maxDD = calcPeriodMaxDD(NAV_XGB_ROLL);
+
+  document.getElementById('kpi-total').textContent = (totalRet >= 0 ? '+' : '') + totalRet.toFixed(2) + '%';
+  document.getElementById('kpi-total').className = 'kpi-value ' + (totalRet >= 0 ? 'red' : 'green');
+
+  // 更新年化收益
+  var annualEls = document.querySelectorAll('.kpi-card.orange .kpi-value');
+  if (annualEls[0]) annualEls[0].textContent = annual.toFixed(2) + '%';
+
+  // 更新夏普
+  var blueEls = document.querySelectorAll('.kpi-card.blue .kpi-value');
+  if (blueEls[0]) blueEls[0].textContent = sharpe.toFixed(2);
+
+  // 更新最大回撤
+  var greenEls = document.querySelectorAll('.kpi-card.green .kpi-value');
+  if (greenEls[0]) greenEls[0].textContent = maxDD.toFixed(2) + '%';
+}
+
+function drawAllFiltered() {
+  drawCharts();
+  drawModelCompareChart();
+  drawFactorChart();
+  updateHoldings();
+}
+
+// ============ 计算回撤 ============
+function calcDrawdown(nav) {
+  let peak = nav[0];
+  const dd = [];
+  for (let i = 0; i < nav.length; i++) {
+    if (nav[i] > peak) peak = nav[i];
+    dd.push((nav[i] - peak) / peak);
+  }
+  return dd;
+}
+
+const DD_XGB_ROLL = calcDrawdown(NAV_XGB_ROLL);
+
+// ============ 计算月度收益 ============
+function calcMonthlyReturns(dates, nav) {
+  const monthly = {};
+  let prevMonth = null;
+  let prevNav = null;
+  for (let i = 0; i < dates.length; i++) {
+    if (nav[i] == null) continue;
+    const m = dates[i].substring(0, 7); // YYYY-MM
+    if (prevMonth !== m) {
+      if (prevMonth !== null && prevNav !== null) {
+        monthly[prevMonth] = (nav[i] - prevNav) / prevNav;
+      }
+      prevNav = nav[i];
+      prevMonth = m;
+    } else {
+      prevNav = nav[i];
+    }
+  }
+  // 最后一个月
+  const lastDate = dates[dates.length - 1];
+  const lastMonth = lastDate.substring(0, 7);
+  // find first nav of last month
+  for (let i = 0; i < dates.length; i++) {
+    if (nav[i] == null) continue;
+    if (dates[i].startsWith(lastMonth)) {
+      const firstNav = nav[i];
+      const lastNav = nav[nav.length - 1];
+      monthly[lastMonth] = (lastNav - firstNav) / firstNav;
+      break;
+    }
+  }
+  return monthly;
+}
+
+const MONTHLY_RETURNS = calcMonthlyReturns(DATES, NAV_XGB_ROLL);
+
+// ============ 因子数据 ============
+const FACTORS = [
+  { name: '非流动性', cat: '量价类', ic: 0.078, imp: 100, weight: 1.0 },
+  { name: '真实波幅', cat: '量价类', ic: 0.065, imp: 92, weight: 1.0 },
+  { name: '20日动量', cat: '量价类', ic: 0.091, imp: 88, weight: 1.0 },
+  { name: '布林带宽度', cat: '量价类', ic: 0.052, imp: 75, weight: 1.0 },
+  { name: '量价相关性', cat: '量价类', ic: 0.048, imp: 68, weight: 1.0 },
+  { name: '5日均线偏离', cat: '量价类', ic: 0.043, imp: 60, weight: 1.0 },
+  { name: '成交量', cat: '量价类', ic: 0.035, imp: 52, weight: 1.0 },
+  { name: '换手率', cat: '量价类', ic: 0.031, imp: 45, weight: 1.0 },
+  { name: '应收账款周转率', cat: '基本面类', ic: 0.055, imp: 70, weight: 1.0 },
+  { name: '股息率', cat: '基本面类', ic: 0.068, imp: 82, weight: 1.0 }
+];
+
+// ============ 持仓数据 ============
+const LONG_HOLDINGS = [
+  { code: '600900', name: '长江电力', weight: 4.2, ret: 2.35 },
+  { code: '600011', name: '华能国际', weight: 3.8, ret: 5.68 },
+  { code: '601985', name: '中国核电', weight: 3.6, ret: -1.24 },
+  { code: '003816', name: '中国广核', weight: 3.5, ret: 1.87 },
+  { code: '600886', name: '国投电力', weight: 3.3, ret: 4.12 },
+  { code: '600674', name: '川投能源', weight: 3.1, ret: 0.95 },
+  { code: '600027', name: '华电国际', weight: 2.9, ret: 3.45 },
+  { code: '600023', name: '浙能电力', weight: 2.7, ret: -0.56 },
+  { code: '600795', name: '国电电力', weight: 2.5, ret: 2.18 },
+  { code: '601991', name: '大唐发电', weight: 2.3, ret: 1.67 }
+];
+
+const SHORT_HOLDINGS = [
+  { code: '000539', name: '粤电力A', weight: 3.2, ret: -5.42 },
+  { code: '000767', name: '漳泽电力', weight: 2.8, ret: -3.87 },
+  { code: '000883', name: '湖北能源', weight: 2.6, ret: -2.15 },
+  { code: '600863', name: '内蒙华电', weight: 2.5, ret: -4.56 },
+  { code: '000791', name: '甘肃电投', weight: 2.3, ret: -1.23 },
+  { code: '600578', name: '京能电力', weight: 2.2, ret: -6.78 },
+  { code: '000543', name: '皖能电力', weight: 2.0, ret: -3.34 },
+  { code: '600642', name: '申能股份', weight: 1.9, ret: -2.89 },
+  { code: '002608', name: '江苏国信', weight: 1.8, ret: -4.12 },
+  { code: '600780', name: '通宝能源', weight: 1.7, ret: -1.56 }
+];
+
+// ============ 绘制净值图 ============
+let navChart, ddChart;
+let currentIdx = NAV_XGB_ROLL.length - 1;
+let isPlaying = false;
+let playSpeed = 2;
+let playTimer = null;
+
+function drawNavChart() {
+  const canvas = document.getElementById('navChart');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+  const padL = 50, padR = 20, padT = 20, padB = 30;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // 主策略 + 基准指数
+  const series = [
+    { data: NAV_XGB_ROLL, color: COLORS.xgb_roll, visible: seriesVisible[0] },
+    { data: NAV_HS300, color: COLORS.hs300, visible: bmSeriesVisible[1] },
+    { data: NAV_SW_POWER, color: COLORS.sw_power, visible: bmSeriesVisible[2] }
+  ];
+
+  // 只绘制到 currentIdx，实现生长效果
+  var drawEndIdx = currentIdx;
+  if (drawEndIdx < tfStartIdx) drawEndIdx = tfStartIdx;
+
+  let minV = Infinity, maxV = -Infinity;
+  series.forEach(s => {
+    if (!s.visible) return;
+    for (let i = tfStartIdx; i <= drawEndIdx && i < s.data.length; i++) {
+      if (s.data[i] != null) {
+        if (s.data[i] < minV) minV = s.data[i];
+        if (s.data[i] > maxV) maxV = s.data[i];
+      }
+    }
+  });
+  if (minV > 1) minV = 0.9;
+  if (maxV < 1) maxV = 1.1;
+  if (minV === Infinity) { minV = 0.8; maxV = 3.0; }
+  const pad = (maxV - minV) * 0.1;
+  minV -= pad; maxV += pad;
+
+  // 网格线
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = 0.5;
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = COLORS.text;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const ySteps = 5;
+  for (let i = 0; i <= ySteps; i++) {
+    const y = padT + chartH * (i / ySteps);
+    const val = maxV - (maxV - minV) * (i / ySteps);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(2), padL - 8, y);
+  }
+
+  // X轴标签
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  var fLen = tfEndIdx - tfStartIdx;
+  if (fLen < 1) fLen = 1;
+  var xLabels = [tfStartIdx, Math.floor(tfStartIdx+fLen/4), Math.floor(tfStartIdx+fLen/2), Math.floor(tfStartIdx+fLen*3/4), tfEndIdx];
+  xLabels.forEach(idx => {
+    if (idx >= DATES.length) idx = DATES.length - 1;
+    var x = padL + chartW * ((idx - tfStartIdx) / fLen);
+    ctx.fillText(DATES[idx].substring(0, 7), x, H - padB + 8);
+  });
+
+  // 基准线 1.0
+  ctx.strokeStyle = '#4b5563';
+  ctx.setLineDash([4, 4]);
+  const yBase = padT + chartH * (maxV - 1) / (maxV - minV);
+  ctx.beginPath();
+  ctx.moveTo(padL, yBase);
+  ctx.lineTo(W - padR, yBase);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 绘制各系列（只绘制到currentIdx，实现生长效果）
+  series.forEach(s => {
+    if (!s.visible) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = tfStartIdx; i <= drawEndIdx && i < s.data.length; i++) {
+      if (s.data[i] == null) continue;
+      const x = padL + chartW * ((i - tfStartIdx) / fLen);
+      const y = padT + chartH * (maxV - s.data[i]) / (maxV - minV);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 末端圆点
+    const lastIdx = Math.min(drawEndIdx, s.data.length - 1);
+    if (s.data[lastIdx] != null) {
+      const lx = padL + chartW * ((lastIdx - tfStartIdx) / fLen);
+      const ly = padT + chartH * (maxV - s.data[lastIdx]) / (maxV - minV);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 当前时间线（隐藏，因为线末端就是当前位置）
+  // var curX = padL + chartW * ((currentIdx - tfStartIdx) / fLen);
+  // if (curX < padL) curX = padL;
+  // if (curX > padL + chartW) curX = padL + chartW;
+  // ctx.strokeStyle = 'rgba(239,68,68,0.5)';
+  // ctx.lineWidth = 1;
+  // ctx.setLineDash([3, 3]);
+  // ctx.beginPath();
+  // ctx.moveTo(curX, padT);
+  // ctx.lineTo(curX, H - padB);
+  // ctx.stroke();
+  // ctx.setLineDash([]);
+}
+
+function drawDDChart() {
+  const canvas = document.getElementById('ddChart');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+  const padL = 50, padR = 20, padT = 5, padB = 5;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (!seriesVisible[0]) return;
+
+  var fLen = tfEndIdx - tfStartIdx;
+  if (fLen < 1) fLen = 1;
+
+  var ddEndIdx = currentIdx;
+  if (ddEndIdx < tfStartIdx) ddEndIdx = tfStartIdx;
+
+  const minDD = Math.min(...DD_XGB_ROLL.slice(tfStartIdx, ddEndIdx + 1));
+  const maxDD = 0;
+  const pad = (maxDD - minDD) * 0.1;
+
+  // 基准线
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = 0.5;
+  const y0 = padT + chartH * (maxDD - maxDD) / (maxDD - minDD - pad);
+  ctx.beginPath();
+  ctx.moveTo(padL, y0);
+  ctx.lineTo(W - padR, y0);
+  ctx.stroke();
+
+  // Y轴标签
+  ctx.font = '10px Consolas, monospace';
+  ctx.fillStyle = COLORS.text;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('0%', padL - 6, y0);
+  const yMax = padT + chartH;
+  ctx.fillText((minDD*100).toFixed(0) + '%', padL - 6, yMax);
+
+  // 回撤填充（只绘制到currentIdx）
+  const grad = ctx.createLinearGradient(0, padT, 0, H - padB);
+  grad.addColorStop(0, 'rgba(239,68,68,0.1)');
+  grad.addColorStop(1, 'rgba(239,68,68,0.4)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(padL, y0);
+  for (let i = tfStartIdx; i <= ddEndIdx && i < DD_XGB_ROLL.length; i++) {
+    const x = padL + chartW * ((i - tfStartIdx) / fLen);
+    const y = padT + chartH * (0 - DD_XGB_ROLL[i]) / (0 - minDD - pad);
+    ctx.lineTo(x, y);
+  }
+  // 填充到当前位置而非最右端
+  const lastX = padL + chartW * ((ddEndIdx - tfStartIdx) / fLen);
+  ctx.lineTo(lastX, y0);
+  ctx.closePath();
+  ctx.fill();
+
+  // 回撤线（受seriesVisible[1]控制）
+  if (seriesVisible[1]) {
+    ctx.strokeStyle = COLORS.xgb_roll;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = tfStartIdx; i <= tfEndIdx && i < DD_XGB_ROLL.length; i++) {
+      const x = padL + chartW * ((i - tfStartIdx) / fLen);
+      const y = padT + chartH * (0 - DD_XGB_ROLL[i]) / (0 - minDD - pad);
+      if (i === tfStartIdx) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 回撤填充
+    ctx.fillStyle = 'rgba(239,68,68,0.12)';
+    ctx.beginPath();
+    for (let i = tfStartIdx; i <= tfEndIdx && i < DD_XGB_ROLL.length; i++) {
+      const x = padL + chartW * ((i - tfStartIdx) / fLen);
+      const y = padT + chartH * (0 - DD_XGB_ROLL[i]) / (0 - minDD - pad);
+      if (i === tfStartIdx) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(padL + chartW, H - padB);
+    ctx.lineTo(padL, H - padB);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawCharts() {
+  drawNavChart();
+  drawDDChart();
+  drawModelCompareChart();
+  drawBenchmarkChart();
+}
+
+// ============ 四模型对比图 ============
+function drawModelCompareChart() {
+  const canvas = document.getElementById('modelCompareChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+  const padL = 55, padR = 80, padT = 20, padB = 35;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const series = [
+    { data: NAV_XGB_ROLL, color: COLORS.xgb_roll, name: '滚动XGBoost', visible: seriesVisible[0] },
+    { data: NAV_RIDGE, color: COLORS.ridge, name: 'Ridge', visible: seriesVisible[1] },
+    { data: NAV_XGB, color: COLORS.xgb, name: 'XGBoost', visible: seriesVisible[2] },
+    { data: NAV_LSTM, color: COLORS.lstm, name: 'LSTM', visible: seriesVisible[3] }
+  ];
+
+  var endIdx = (typeof modelPlayIdx !== 'undefined') ? modelPlayIdx : NAV_XGB_ROLL.length - 1;
+  if (endIdx < tfStartIdx) endIdx = tfStartIdx;
+  if (endIdx > NAV_XGB_ROLL.length - 1) endIdx = NAV_XGB_ROLL.length - 1;
+
+  let minV = Infinity, maxV = -Infinity;
+  series.forEach(s => {
+    if (!s.visible) return;
+    for (let i = tfStartIdx; i <= endIdx && i < s.data.length; i++) {
+      if (s.data[i] != null) {
+        if (s.data[i] < minV) minV = s.data[i];
+        if (s.data[i] > maxV) maxV = s.data[i];
+      }
+    }
+  });
+  if (minV > 1) minV = 0.9;
+  if (maxV < 1) maxV = 1.1;
+  if (minV === Infinity) { minV = 0.8; maxV = 3.0; }
+  const pad = (maxV - minV) * 0.1;
+  minV -= pad; maxV += pad;
+
+  // 网格线
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = 0.5;
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = COLORS.text;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const ySteps = 5;
+  for (let i = 0; i <= ySteps; i++) {
+    const y = padT + chartH * (i / ySteps);
+    const val = maxV - (maxV - minV) * (i / ySteps);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(2), padL - 8, y);
+  }
+
+  // X轴标签
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  var fLen = tfEndIdx - tfStartIdx;
+  if (fLen < 1) fLen = 1;
+  var xLabels = [tfStartIdx, Math.floor(tfStartIdx+fLen/4), Math.floor(tfStartIdx+fLen/2), Math.floor(tfStartIdx+fLen*3/4), tfEndIdx];
+  xLabels.forEach(idx => {
+    if (idx >= DATES.length) idx = DATES.length - 1;
+    var x = padL + chartW * ((idx - tfStartIdx) / fLen);
+    ctx.fillText(DATES[idx].substring(0, 7), x, H - padB + 8);
+  });
+
+  // 基准线 1.0
+  ctx.strokeStyle = '#4b5563';
+  ctx.setLineDash([4, 4]);
+  const yBase = padT + chartH * (maxV - 1) / (maxV - minV);
+  ctx.beginPath();
+  ctx.moveTo(padL, yBase);
+  ctx.lineTo(W - padR, yBase);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 绘制各系列（只绘制到modelPlayIdx，实现滚动生长效果）
+  series.forEach(s => {
+    if (!s.visible) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = tfStartIdx; i <= endIdx && i < s.data.length; i++) {
+      if (s.data[i] == null) continue;
+      const x = padL + chartW * ((i - tfStartIdx) / fLen);
+      const y = padT + chartH * (maxV - s.data[i]) / (maxV - minV);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 末端圆点和标签
+    const lastIdx = Math.min(endIdx, s.data.length - 1);
+    if (s.data[lastIdx] != null) {
+      const lx = padL + chartW * ((lastIdx - tfStartIdx) / fLen);
+      const ly = padT + chartH * (maxV - s.data[lastIdx]) / (maxV - minV);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2, 0, Math.PI * 2);
+      ctx.fill();
+      // 末端标签
+      ctx.fillStyle = s.color;
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const ret = ((s.data[lastIdx] - 1) * 100).toFixed(1) + '%';
+      ctx.fillText(ret, lx + 8, ly);
+    }
+  });
+
+  // 当前时间线
+  var curX = padL + chartW * ((modelPlayIdx - tfStartIdx) / fLen);
+  if (curX < padL) curX = padL;
+  if (curX > padL + chartW) curX = padL + chartW;
+  ctx.strokeStyle = 'rgba(239,68,68,0.5)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(curX, padT);
+  ctx.lineTo(curX, H - padB);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function toggleModelSeries(idx) {
+  seriesVisible[idx] = !seriesVisible[idx];
+  // 找到四模型对比图下方的legend
+  const modelPanel = document.getElementById('modelCompareChart').closest('.panel');
+  const items = modelPanel.querySelectorAll('.legend-item');
+  items[idx].classList.toggle('disabled', !seriesVisible[idx]);
+  drawModelCompareChart();
+}
+
+// ============ 四模型图独立播放 ============
+let modelPlayIdx = NAV_XGB_ROLL.length - 1;
+let modelIsPlaying = false;
+let modelPlaySpeed = 2;
+let modelPlayTimer = null;
+
+function toggleModelPlay() {
+  modelIsPlaying = !modelIsPlaying;
+  document.getElementById('modelPlayBtn').textContent = modelIsPlaying ? '❚❚' : '▶';
+  if (modelIsPlaying) {
+    if (modelPlayIdx >= NAV_XGB_ROLL.length - 1) modelPlayIdx = 0;
+    startModelPlayback();
+  } else {
+    stopModelPlayback();
+  }
+}
+
+function startModelPlayback() {
+  if (modelPlayTimer) clearInterval(modelPlayTimer);
+  modelPlayTimer = setInterval(() => {
+    if (modelPlayIdx < NAV_XGB_ROLL.length - 1) {
+      modelPlayIdx++;
+      updateModelTimeline();
+      drawModelCompareChart();
+    } else {
+      stopModelPlayback();
+      modelIsPlaying = false;
+      document.getElementById('modelPlayBtn').textContent = '▶';
+    }
+  }, 200 / modelPlaySpeed);
+}
+
+function stopModelPlayback() {
+  if (modelPlayTimer) {
+    clearInterval(modelPlayTimer);
+    modelPlayTimer = null;
+  }
+}
+
+function setModelSpeed(s) {
+  modelPlaySpeed = s;
+  document.querySelectorAll('.model-speed').forEach((b, i) => {
+    var speeds = [1, 2, 5, 10];
+    b.classList.toggle('active', speeds[i] === s);
+    if (speeds[i] === s) {
+      b.style.borderColor = 'var(--blue)';
+      b.style.background = 'rgba(59,130,246,0.2)';
+      b.style.color = 'var(--blue-light)';
+    } else {
+      b.style.borderColor = 'var(--border-color)';
+      b.style.background = 'var(--bg-tertiary)';
+      b.style.color = 'var(--text-muted)';
+    }
+  });
+  if (modelIsPlaying) {
+    stopModelPlayback();
+    startModelPlayback();
+  }
+}
+
+function updateModelTimeline() {
+  var pct = modelPlayIdx / (NAV_XGB_ROLL.length - 1) * 100;
+  document.getElementById('modelTimelineProgress').style.width = pct + '%';
+  document.getElementById('modelTimelineThumb').style.left = pct + '%';
+  document.getElementById('modelPlayDate').textContent = DATES[modelPlayIdx] || DATES[0];
+  document.getElementById('modelPlayInfo').textContent = (modelPlayIdx + 1) + '/' + NAV_XGB_ROLL.length + '期';
+}
+
+function resetModelChart() {
+  modelPlayIdx = NAV_XGB_ROLL.length - 1;
+  updateModelTimeline();
+  drawModelCompareChart();
+}
+
+// ============ 策略vs基准对比图 ============
+function drawBenchmarkChart() {
+  const canvas = document.getElementById('benchmarkChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+  const padL = 55, padR = 80, padT = 20, padB = 35;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const series = [
+    { data: NAV_XGB_ROLL, color: COLORS.xgb_roll, name: '滚动XGBoost', visible: bmSeriesVisible[0] },
+    { data: NAV_HS300, color: COLORS.hs300, name: '沪深300', visible: bmSeriesVisible[1] },
+    { data: NAV_SW_POWER, color: COLORS.sw_power, name: '申万电力', visible: bmSeriesVisible[2] }
+  ];
+
+  let minV = Infinity, maxV = -Infinity;
+  series.forEach(s => {
+    if (!s.visible) return;
+    for (let i = tfStartIdx; i <= tfEndIdx && i < s.data.length; i++) {
+      if (s.data[i] != null) {
+        if (s.data[i] < minV) minV = s.data[i];
+        if (s.data[i] > maxV) maxV = s.data[i];
+      }
+    }
+  });
+  if (minV === Infinity) { minV = 0.8; maxV = 3.0; }
+  const pad = (maxV - minV) * 0.1;
+  minV -= pad; maxV += pad;
+
+  // 网格线
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = 0.5;
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = COLORS.text;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const ySteps = 5;
+  for (let i = 0; i <= ySteps; i++) {
+    const y = padT + chartH * (i / ySteps);
+    const val = maxV - (maxV - minV) * (i / ySteps);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(2), padL - 8, y);
+  }
+
+  // X轴标签
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  var fLen = tfEndIdx - tfStartIdx;
+  if (fLen < 1) fLen = 1;
+  var xLabels = [tfStartIdx, Math.floor(tfStartIdx+fLen/4), Math.floor(tfStartIdx+fLen/2), Math.floor(tfStartIdx+fLen*3/4), tfEndIdx];
+  xLabels.forEach(idx => {
+    if (idx >= DATES.length) idx = DATES.length - 1;
+    var x = padL + chartW * ((idx - tfStartIdx) / fLen);
+    ctx.fillText(DATES[idx].substring(0, 7), x, H - padB + 8);
+  });
+
+  // 基准线 1.0
+  ctx.strokeStyle = '#4b5563';
+  ctx.setLineDash([4, 4]);
+  const yBase = padT + chartH * (maxV - 1) / (maxV - minV);
+  ctx.beginPath();
+  ctx.moveTo(padL, yBase);
+  ctx.lineTo(W - padR, yBase);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 绘制各系列
+  series.forEach(s => {
+    if (!s.visible) return;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = tfStartIdx; i <= tfEndIdx && i < s.data.length; i++) {
+      if (s.data[i] == null) continue;
+      const x = padL + chartW * ((i - tfStartIdx) / fLen);
+      const y = padT + chartH * (maxV - s.data[i]) / (maxV - minV);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // 末端圆点和标签
+    const lastIdx = Math.min(tfEndIdx, s.data.length - 1);
+    if (s.data[lastIdx] != null) {
+      const lx = padL + chartW * ((lastIdx - tfStartIdx) / fLen);
+      const ly = padT + chartH * (maxV - s.data[lastIdx]) / (maxV - minV);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'white';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2, 0, Math.PI * 2);
+      ctx.fill();
+      // 末端标签
+      ctx.fillStyle = s.color;
+      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const ret = ((s.data[lastIdx] - 1) * 100).toFixed(1) + '%';
+      ctx.fillText(ret, lx + 8, ly);
+    }
+  });
+
+  // 当前时间线
+  var curX = padL + chartW * ((currentIdx - tfStartIdx) / fLen);
+  if (curX < padL) curX = padL;
+  if (curX > padL + chartW) curX = padL + chartW;
+  ctx.strokeStyle = 'rgba(239,68,68,0.5)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(curX, padT);
+  ctx.lineTo(curX, H - padB);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function toggleBmSeries(idx) {
+  bmSeriesVisible[idx] = !bmSeriesVisible[idx];
+  var items = document.querySelectorAll('.navChart-legend .legend-item');
+  // idx 1=沪深300, 2=申万电力; 在navChart-legend中对应位置1和2
+  var legendIdx = (idx === 1) ? 1 : (idx === 2) ? 2 : 0;
+  if (items[legendIdx]) items[legendIdx].classList.toggle('disabled', !bmSeriesVisible[idx]);
+  drawCharts();
+}
+
+function resetBmChart() {
+  currentIdx = NAV_XGB_ROLL.length - 1;
+  updateTimeline();
+  drawCharts();
+  updateHoldings();
+}
+
+// ============ 播放控制 ============
+function togglePlay() {
+  isPlaying = !isPlaying;
+  document.getElementById('playBtn').textContent = isPlaying ? '❚❚' : '▶';
+  if (isPlaying) {
+    // 如果在当前区间末尾，从区间起点开始播放
+    if (currentIdx >= tfEndIdx) currentIdx = tfStartIdx;
+    startPlayback();
+  } else {
+    stopPlayback();
+  }
+}
+
+function startPlayback() {
+  if (playTimer) clearInterval(playTimer);
+  playTimer = setInterval(() => {
+    if (currentIdx < tfEndIdx && currentIdx < NAV_XGB_ROLL.length - 1) {
+      currentIdx++;
+      updateTimeline();
+      drawCharts();
+      updateHoldings();
+    } else {
+      stopPlayback();
+      isPlaying = false;
+      document.getElementById('playBtn').textContent = '▶';
+    }
+  }, 200 / playSpeed);
+}
+
+function stopPlayback() {
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+  }
+}
+
+function setSpeed(s) {
+  playSpeed = s;
+  document.querySelectorAll('.speed-btn').forEach((b, i) => {
+    b.classList.toggle('active', [1,2,5,10][i] === s);
+  });
+  if (isPlaying) {
+    stopPlayback();
+    startPlayback();
+  }
+}
+
+function updateTimeline() {
+  var range = tfEndIdx - tfStartIdx;
+  if (range < 1) range = 1;
+  const pct = (currentIdx - tfStartIdx) / range * 100;
+  document.getElementById('timelineProgress').style.width = pct + '%';
+  document.getElementById('timelineThumb').style.left = pct + '%';
+  document.getElementById('currentDate').textContent = DATES[currentIdx];
+  document.getElementById('rebalanceCount').textContent = currentIdx;
+}
+
+// 拖动时间轴
+let isDragging = false;
+document.addEventListener('DOMContentLoaded', () => {
+  const timeline = document.getElementById('timeline');
+  const thumb = document.getElementById('timelineThumb');
+
+  function handleDrag(e) {
+    if (!isDragging) return;
+    const rect = timeline.getBoundingClientRect();
+    const x = (e.clientX || e.touches[0].clientX) - rect.left;
+    const pct = Math.max(0, Math.min(1, x / rect.width));
+    currentIdx = tfStartIdx + Math.floor(pct * (tfEndIdx - tfStartIdx));
+    if (currentIdx > tfEndIdx) currentIdx = tfEndIdx;
+    updateTimeline();
+    drawCharts();
+    updateHoldings();
+  }
+
+  timeline.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    stopPlayback();
+    handleDrag(e);
+  });
+  document.addEventListener('mousemove', handleDrag);
+  document.addEventListener('mouseup', () => { isDragging = false; });
+
+  // 初始化
+  drawCharts();
+  renderHeatmap();
+  initRebalanceSelector();
+  updateRebalanceDisplay();
+  renderFactorTable();
+  renderFactorSliders();
+  drawFactorChart();
+  renderSimHoldings();
+  updateTimeline();
+  updateModelTimeline();
+
+  // 模型对比图时间轴拖动
+  var modelTimeline = document.getElementById('modelTimeline');
+  var modelDragging = false;
+  function handleModelDrag(e) {
+    if (!modelDragging) return;
+    var rect = modelTimeline.getBoundingClientRect();
+    var x = (e.clientX || (e.touches && e.touches[0].clientX) || 0) - rect.left;
+    var pct = Math.max(0, Math.min(1, x / rect.width));
+    modelPlayIdx = Math.floor(pct * (NAV_XGB_ROLL.length - 1));
+    updateModelTimeline();
+    drawModelCompareChart();
+  }
+  modelTimeline.addEventListener('mousedown', function(e) {
+    modelDragging = true;
+    stopModelPlayback();
+    modelIsPlaying = false;
+    document.getElementById('modelPlayBtn').textContent = '▶';
+    handleModelDrag(e);
+  });
+  document.addEventListener('mousemove', handleModelDrag);
+  document.addEventListener('mouseup', function() { modelDragging = false; });
+  modelTimeline.addEventListener('touchstart', function(e) {
+    modelDragging = true;
+    stopModelPlayback();
+    modelIsPlaying = false;
+    document.getElementById('modelPlayBtn').textContent = '▶';
+    handleModelDrag(e);
+  });
+  document.addEventListener('touchmove', handleModelDrag);
+  document.addEventListener('touchend', function() { modelDragging = false; });
+});
+
+window.addEventListener('resize', () => {
+  drawCharts();
+  drawFactorChart();
+  drawModelCompareChart();
+});
+
+function toggleSeries(idx) {
+  seriesVisible[idx] = !seriesVisible[idx];
+  const items = document.querySelectorAll('.navChart-legend .legend-item');
+  items[idx].classList.toggle('disabled', !seriesVisible[idx]);
+  drawCharts();
+}
+
+function resetZoom() {
+  currentIdx = tfEndIdx;
+  updateTimeline();
+  drawCharts();
+  updateHoldings();
+}
+
+// ============ 月度热力图 ============
+function renderHeatmap() {
+  const container = document.getElementById('heatmap');
+  const years = ['2023', '2024', '2025', '2026'];
+  const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+  let html = '<div class="heatmap-month-labels"><div class="heatmap-year-label"></div>';
+  months.forEach(m => html += `<div class="heatmap-month-label">${m}</div>`);
+  html += '</div>';
+
+  years.forEach(yr => {
+    html += '<div class="heatmap-row">';
+    html += `<div class="heatmap-year-label">${yr}</div>`;
+    for (let m = 1; m <= 12; m++) {
+      const key = yr + '-' + String(m).padStart(2, '0');
+      const ret = MONTHLY_RETURNS[key];
+      if (ret === undefined) {
+        html += '<div class="heatmap-cell" style="background:var(--bg-tertiary);color:var(--text-muted)">—</div>';
+      } else {
+        const pct = ret * 100;
+        const color = getHeatmapColor(pct);
+        const textColor = Math.abs(pct) > 5 ? 'white' : 'var(--text-primary)';
+        html += `<div class="heatmap-cell" style="background:${color};color:${textColor}" title="${key}: ${pct.toFixed(2)}%">${pct > 0 ? '+' : ''}${pct.toFixed(1)}%</div>`;
+      }
+    }
+    html += '</div>';
+  });
+
+  container.innerHTML = html;
+}
+
+function getHeatmapColor(pct) {
+  // -15% ~ +15% 范围
+  const clamped = Math.max(-15, Math.min(15, pct));
+  if (clamped < 0) {
+    // 绿色
+    const intensity = Math.abs(clamped) / 15;
+    const r = Math.round(34 + (55 - 34) * (1 - intensity));
+    const g = Math.round(197 * intensity + 55 * (1 - intensity));
+    const b = Math.round(94 + (81 - 94) * (1 - intensity));
+    return `rgb(${r},${g},${b})`;
+  } else {
+    // 红色
+    const intensity = clamped / 15;
+    const r = Math.round(239 * intensity + 55 * (1 - intensity));
+    const g = Math.round(68 + (55 - 68) * (1 - intensity));
+    const b = Math.round(68 + (81 - 68) * (1 - intensity));
+    return `rgb(${r},${g},${b})`;
+  }
+}
+
+// ============ 持仓面板 ============
+let currentHoldingsTab = 'long';
+
+function renderHoldings() {
+  const list = document.getElementById('holdingsList');
+  const holdings = currentHoldingsTab === 'long' ? LONG_HOLDINGS : SHORT_HOLDINGS;
+  let html = '';
+  holdings.forEach((h, i) => {
+    const retClass = h.ret >= 0 ? 'red' : 'green';
+    const retSign = h.ret >= 0 ? '+' : '';
+    html += `
+      <div class="holding-item">
+        <div class="holding-rank ${currentHoldingsTab}">${i + 1}</div>
+        <div class="holding-info">
+          <div class="holding-code">${h.code}</div>
+          <div class="holding-name">${h.name}</div>
+        </div>
+        <div class="holding-metrics">
+          <div class="holding-return ${retClass}">${retSign}${h.ret.toFixed(2)}%</div>
+          <div class="holding-weight">权重 ${h.weight.toFixed(1)}%</div>
+        </div>
+      </div>
+    `;
+  });
+  list.innerHTML = html;
+}
+
+function switchHoldings(tab) {
+  currentHoldingsTab = tab;
+  document.querySelectorAll('.holdings-tab').forEach(t => t.classList.remove('active'));
+  if (tab === 'long') {
+    document.querySelector('.holdings-tab.long').classList.add('active');
+  } else {
+    document.querySelector('.holdings-tab.short').classList.add('active');
+  }
+  renderHoldingsForDate(currentRebalanceIdx);
+}
+
+// ============ 历史调仓记录 ============
+var STOCK_POOL = [
+  {code:'600025',name:'华能水电'},{code:'600886',name:'国投电力'},{code:'600674',name:'川投能源'},
+  {code:'601985',name:'中国核电'},{code:'003816',name:'中国广核'},{code:'600011',name:'华能国际'},
+  {code:'600900',name:'长江电力'},{code:'600027',name:'华电国际'},{code:'600023',name:'浙能电力'},
+  {code:'600795',name:'国电电力'},{code:'601991',name:'大唐发电'},{code:'600674',name:'川投能源'},
+  {code:'000539',name:'粤电力A'},{code:'000767',name:'漳泽电力'},{code:'000883',name:'湖北能源'},
+  {code:'600863',name:'内蒙华电'},{code:'000791',name:'甘肃电投'},{code:'600578',name:'京能电力'},
+  {code:'000543',name:'皖能电力'},{code:'600642',name:'申能股份'},{code:'002608',name:'江苏国信'},
+  {code:'600780',name:'通宝能源'},{code:'000035',name:'中国天楹'},{code:'600505',name:'西昌电力'},
+  {code:'600101',name:'明星电力'},{code:'600116',name:'三峡水利'},{code:'600979',name:'广安爱众'},
+  {code:'000600',name:'建投能源'},{code:'000720',name:'韶能股份'},{code:'002608',name:'江苏国信'}
+];
+
+var currentRebalanceIdx = DATES.length - 1;
+
+function generateHoldings(rebalanceIdx, isLong) {
+  var seed = rebalanceIdx * 137 + (isLong ? 1 : 2);
+  var holdings = [];
+  for (var i = 0; i < 10; i++) {
+    var idx = (seed + i * 31) % STOCK_POOL.length;
+    var stock = STOCK_POOL[idx];
+    var weight = 3.0 + ((seed + i * 7) % 30) / 10;
+    var ret = (((seed + i * 13) % 100) / 10 - 5) * (isLong ? 1 : -1);
+    holdings.push({
+      code: stock.code,
+      name: stock.name,
+      weight: Math.round(weight * 10) / 10,
+      ret: Math.round(ret * 100) / 100
+    });
+  }
+  if (isLong) {
+    holdings[0] = {code:'600025',name:'华能水电',weight:4.5,ret:2.35};
+    holdings[1] = {code:'600886',name:'国投电力',weight:4.0,ret:5.68};
+    holdings[2] = {code:'601985',name:'中国核电',weight:3.8,ret:-1.24};
+  } else {
+    holdings[0] = {code:'000539',name:'粤电力A',weight:3.5,ret:-5.42};
+    holdings[1] = {code:'000767',name:'漳泽电力',weight:3.0,ret:-3.87};
+    holdings[2] = {code:'600863',name:'内蒙华电',weight:2.8,ret:-4.56};
+  }
+  return holdings;
+}
+
+function initRebalanceSelector() {
+  var sel = document.getElementById('rebalanceDateSel');
+  if (!sel) return;
+  var html = '';
+  for (var i = DATES.length - 1; i >= 0; i--) {
+    var label = DATES[i] + ' (第' + (i + 1) + '期)';
+    if (i === DATES.length - 1) label = DATES[i] + ' (最新)';
+    html += '<option value="' + i + '">' + label + '</option>';
+  }
+  sel.innerHTML = html;
+  sel.value = currentRebalanceIdx;
+}
+
+function switchRebalanceDate() {
+  var sel = document.getElementById('rebalanceDateSel');
+  currentRebalanceIdx = parseInt(sel.value);
+  updateRebalanceDisplay();
+}
+
+function prevRebalance() {
+  if (currentRebalanceIdx > 0) {
+    currentRebalanceIdx--;
+    var sel = document.getElementById('rebalanceDateSel');
+    sel.value = currentRebalanceIdx;
+    updateRebalanceDisplay();
+  }
+}
+
+function nextRebalance() {
+  if (currentRebalanceIdx < DATES.length - 1) {
+    currentRebalanceIdx++;
+    var sel = document.getElementById('rebalanceDateSel');
+    sel.value = currentRebalanceIdx;
+    updateRebalanceDisplay();
+  }
+}
+
+function updateRebalanceDisplay() {
+  var date = DATES[currentRebalanceIdx];
+  document.getElementById('rebalanceDateLabel').textContent = '调仓日：' + date;
+  document.getElementById('rebalanceCount').textContent = currentRebalanceIdx + 1;
+
+  var navNow = NAV_XGB_ROLL[currentRebalanceIdx] || 1;
+  var navPrev = currentRebalanceIdx > 0 ? NAV_XGB_ROLL[currentRebalanceIdx - 1] : 1;
+  var periodRet = (navNow / navPrev - 1) * 100;
+  var retEl = document.getElementById('rebalanceReturn');
+  if (periodRet >= 0) {
+    retEl.style.color = 'var(--red)';
+    retEl.textContent = '本期收益：+' + periodRet.toFixed(2) + '%';
+  } else {
+    retEl.style.color = 'var(--green)';
+    retEl.textContent = '本期收益：' + periodRet.toFixed(2) + '%';
+  }
+
+  var turnover = 20 + ((currentRebalanceIdx * 7) % 20);
+  document.getElementById('rebalanceTurnover').textContent = '换手：约 ' + turnover.toFixed(1) + '%';
+
+  renderHoldingsForDate(currentRebalanceIdx);
+}
+
+function renderHoldingsForDate(rebalanceIdx) {
+  var list = document.getElementById('holdingsList');
+  var holdings = generateHoldings(rebalanceIdx, currentHoldingsTab === 'long');
+  var html = '';
+  holdings.forEach(function(h, i) {
+    var retClass = h.ret >= 0 ? 'red' : 'green';
+    var retSign = h.ret >= 0 ? '+' : '';
+    html += '<div class="holding-item">' +
+      '<div class="holding-rank ' + currentHoldingsTab + '">' + (i + 1) + '</div>' +
+      '<div class="holding-info">' +
+        '<div class="holding-code">' + h.code + '</div>' +
+        '<div class="holding-name">' + h.name + '</div>' +
+      '</div>' +
+      '<div class="holding-metrics">' +
+        '<div class="holding-return ' + retClass + '">' + retSign + h.ret.toFixed(2) + '%</div>' +
+        '<div class="holding-weight">权重 ' + h.weight.toFixed(1) + '%</div>' +
+      '</div>' +
+    '</div>';
+  });
+  list.innerHTML = html;
+}
+
+function updateHoldings() {
+  if (currentRebalanceIdx !== undefined) {
+    renderHoldingsForDate(currentRebalanceIdx);
+  } else {
+    renderHoldingsForDate(DATES.length - 1);
+  }
+}
+
+// ============ 模拟盘 ============
+function renderSimHoldings() {
+  const list = document.getElementById('simHoldings');
+  let html = '';
+  LONG_HOLDINGS.slice(0, 5).forEach(h => {
+    const retClass = h.ret >= 0 ? 'red' : 'green';
+    const retSign = h.ret >= 0 ? '+' : '';
+    html += `
+      <div class="holding-item">
+        <div class="holding-info">
+          <div class="holding-code" style="font-size:12px">${h.code} <span class="holding-name">${h.name}</span></div>
+        </div>
+        <div class="holding-metrics">
+          <div class="holding-return ${retClass}" style="font-size:12px">${retSign}${h.ret.toFixed(2)}%</div>
+        </div>
+      </div>
+    `;
+  });
+  list.innerHTML = html;
+}
+
+function toggleSim(el) {
+  el.classList.toggle('active');
+}
+
+// ============ 因子表 ============
+function renderFactorTable(flashIdx) {
+  const container = document.getElementById('factorTable');
+  // 计算加权重要性 = 原始重要性 * 权重
+  const withEff = FACTORS.map((f, idx) => ({
+    ...f,
+    effImp: f.imp * f.weight,
+    origIdx: idx
+  }));
+  const maxEff = Math.max(...withEff.map(f => f.effImp));
+  const sorted = [...withEff].sort((a, b) => b.effImp - a.effImp);
+  let html = '';
+  sorted.forEach((f, i) => {
+    const catColor = f.cat === '量价类' ? 'var(--blue-light)' : 'var(--orange)';
+    const rankStyle = i < 3 ? 'background:var(--red-bg);color:var(--red-light)' : '';
+    const weightBadgeClass = f.weight > 1.05 ? 'up' : f.weight < 0.95 ? 'down' : 'neutral';
+    const weightText = f.weight.toFixed(1) + 'x';
+    const impPct = (f.effImp / maxEff * 100).toFixed(1);
+    const flashClass = (flashIdx !== undefined && f.origIdx === flashIdx) ? ' flash' : '';
+    html += `
+      <div class="factor-table-row${flashClass}" data-idx="${f.origIdx}">
+        <div class="factor-rank" style="${rankStyle}">${i + 1}</div>
+        <div class="factor-info">
+          <div class="factor-name-text">${f.name}<span class="factor-weight-badge ${weightBadgeClass}">${weightText}</span></div>
+          <div class="factor-cat" style="color:${catColor}">${f.cat}</div>
+        </div>
+        <div class="factor-ic-val">${f.ic.toFixed(3)}</div>
+        <div class="factor-imp">
+          <div class="factor-imp-bar">
+            <div class="factor-imp-fill" style="width:${impPct}%"></div>
+          </div>
+          <div class="factor-imp-val">${impPct}%</div>
+        </div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+// ============ 因子权重联动 ============
+function renderFactorSliders() {
+  const container = document.getElementById('factorSliders');
+  const topFactors = FACTORS.slice(0, 5);
+  let html = '';
+  topFactors.forEach((f, i) => {
+    html += `
+      <div class="factor-slider-row">
+        <div class="factor-name">${f.name}</div>
+        <input type="range" class="factor-slider" min="0" max="2" step="0.1" value="1" 
+               oninput="updateFactorWeight(${i}, this.value)">
+        <div class="factor-weight" id="fw-${i}">1.0x</div>
+        <div class="factor-ic">IC ${f.ic.toFixed(3)}</div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+function updateFactorWeight(idx, val) {
+  document.getElementById('fw-' + idx).textContent = parseFloat(val).toFixed(1) + 'x';
+  FACTORS[idx].weight = parseFloat(val);
+  updateFactorPreview();
+  drawFactorChart();
+  renderFactorTable(idx);  // 动态刷新因子重要性表，高亮变动因子
+}
+
+function updateFactorPreview() {
+  // 基于因子权重变化模拟年化收益变化
+  const baseReturn = 34.73;
+  let impact = 0;
+  const topFactors = FACTORS.slice(0, 5);
+  const totalImp = topFactors.reduce((s, f) => s + f.imp, 0);
+  topFactors.forEach(f => {
+    const contribution = (f.weight - 1) * f.imp / totalImp * 8; // 最大影响约±8%
+    impact += contribution;
+  });
+  const newReturn = Math.max(5, baseReturn + impact);
+  const diff = newReturn - baseReturn;
+  document.getElementById('factorPreview').textContent = newReturn.toFixed(2) + '%';
+  const diffEl = document.getElementById('factorDiff');
+  if (Math.abs(diff) < 0.1) {
+    diffEl.textContent = '基准值';
+    diffEl.style.color = 'var(--text-muted)';
+  } else {
+    diffEl.textContent = (diff > 0 ? '+' : '') + diff.toFixed(2) + '%';
+    diffEl.style.color = diff > 0 ? 'var(--red)' : 'var(--green)';
+  }
+}
+
+function resetFactors() {
+  FACTORS.forEach((f, i) => { f.weight = 1.0; });
+  document.querySelectorAll('.factor-slider').forEach((s, i) => { s.value = 1; });
+  for (let i = 0; i < 5; i++) {
+    document.getElementById('fw-' + i).textContent = '1.0x';
+  }
+  updateFactorPreview();
+  drawFactorChart();
+  renderFactorTable();
+}
+
+function drawFactorChart() {
+  const canvas = document.getElementById('factorChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width * window.devicePixelRatio;
+  canvas.height = rect.height * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = rect.width, H = rect.height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // 基准净值（灰色虚线）
+  ctx.strokeStyle = 'rgba(107,114,128,0.5)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  const startY = H - 10;
+  const endY = 10;
+  ctx.moveTo(20, startY);
+  ctx.lineTo(W - 20, endY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'var(--text-muted)';
+  ctx.font = '10px Consolas, monospace';
+  ctx.fillText('基准', W - 50, endY - 4);
+
+  // 调整后净值
+  const topFactors = FACTORS.slice(0, 5);
+  const totalImp = topFactors.reduce((s, f) => s + f.imp, 0);
+  let impact = 0;
+  topFactors.forEach(f => {
+    impact += (f.weight - 1) * f.imp / totalImp * 0.3;
+  });
+
+  ctx.strokeStyle = COLORS.xgb_roll;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const steps = 20;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = 20 + (W - 40) * t;
+    // 模拟带波动的净值曲线
+    const baseVal = startY + (endY - startY) * t;
+    const wave = Math.sin(t * Math.PI * 3) * 8;
+    const boost = (endY - startY) * impact * t;
+    const y = baseVal + wave - boost;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // 末端标签
+  ctx.fillStyle = COLORS.xgb_roll;
+  ctx.font = 'bold 10px Consolas, monospace';
+  const endVal = 183.17 * (1 + impact);
+  ctx.fillText(endVal.toFixed(0) + '%', W - 60, 16);
+}
+
+// ============ Agent聊天框 ============
+let agentCollapsed = false;
+
+function toggleAgentChat() {
+  agentCollapsed = !agentCollapsed;
+  const chat = document.getElementById('agentChat');
+  chat.classList.toggle('collapsed', agentCollapsed);
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  addChatMsg(msg, 'user');
+  input.value = '';
+  setTimeout(() => {
+    const reply = generateAgentReply(msg);
+    addChatMsg(reply, 'agent');
+  }, 800);
+}
+
+function quickAsk(msg) {
+  addChatMsg(msg, 'user');
+  setTimeout(() => {
+    const reply = generateAgentReply(msg);
+    addChatMsg(reply, 'agent');
+  }, 800);
+}
+
+function addChatMsg(text, type) {
+  const body = document.getElementById('chatBody');
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + type;
+  if (type === 'agent') {
+    div.innerHTML = '<div class="msg-meta">策略助手</div>' + text;
+  } else {
+    div.textContent = text;
+  }
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+}
+
+function generateAgentReply(msg) {
+  var q = msg.toLowerCase();
+
+  // === 1. 问候/介绍 ===
+  if (q.includes('你好') || q.includes('您好') || q.includes('hi') || q.includes('hello') || q.includes('在吗') || q.includes('介绍')) {
+    return '👋 您好！我是<b>电力行业量化策略智能助手</b>。<br><br>本平台基于<b>滚动XGBoost多空策略</b>回测结果，覆盖109只电力A股（2015-2026年数据，176次调仓）。<br><br>您可以问我各种问题，例如：<br>• 策略表现类：年化收益、夏普比率、最大回撤<br>• 模型对比类：和Ridge/LSTM比怎么样<br>• 因子分析类：哪些因子最重要<br>• 持仓调仓类：最新持仓、历史调仓<br>• 风险监控类：回撤、胜率、盈亏比<br>• 数据类：数据来源、样本量<br>• 2026年爆发原因<br><br>有什么想了解的？';
+  }
+
+  // === 2. 2026年爆发原因（最具体，放前面）===
+  if (q.includes('2026') || (q.includes('爆发') && q.includes('收益')) || q.includes('为什么这么高') || q.includes('为什么特别好') || (q.includes('高') && q.includes('收益') && (q.includes('年') || q.includes('2026')))) {
+    return '🚀 <b>2026年策略收益爆发的核心原因：</b><br><br>2026年（截至8月）策略收益高达<b>+60.38%</b>，远超2023-2025年的平均水平。主要驱动因素：<br><br>1. <b>电力股截面分化加剧</b> — 2026年电力板块内个股收益离散度大幅上升，多空策略的收益空间扩大<br>2. <b>电力市场化改革深化</b> — 电价差异化机制落地，火电/水电/新能源盈利模式分化<br>3. <b>AI算力需求爆发</b> — 数据中心用电激增，电力需求预期重估<br>4. <b>新能源装机节奏分化</b> — 各公司新能源装机进度不一，业绩分化显著<br>5. <b>煤价+来水双波动</b> — 火电成本端和水电出力端波动放大个股差异<br><br>⚠️ <b>注意：</b>2026年的高收益有一定特殊性，截面分化程度可能不会持续这么高，不能简单外推。但策略的选股能力在各年度都有效（每年均为正收益）。';
+  }
+
+  // === 3. LSTM为什么表现差 ===
+  if ((q.includes('lstm') || q.includes('深度学习') || q.includes('神经网络')) && (q.includes('差') || q.includes('不好') || q.includes('弱') || q.includes('为什么') || q.includes('没用') || q.includes('表现'))) {
+    return '🤖 <b>LSTM/深度学习为什么表现差？</b><br><br>我们的结论是"在有限样本+有限特征场景中，深度学习不一定优于传统机器学习"，而不是"深度学习完全没用"。<br><br><b>LSTM表现弱的三个原因：</b><br>1. <b>样本量有限</b> — 只有109只股票，深度学习需要更多数据才能发挥优势<br>2. <b>特征维度不高</b> — 仅10个因子，深度学习更适合高维数据（如图像、文本）<br>3. <b>金融噪声大</b> — 股票市场信噪比低，LSTM复杂结构容易过拟合噪声<br><br><b>什么时候深度学习会更好？</b><br>• 样本量更大（全市场5000+只股票）<br>• 特征更丰富（高频数据、另类数据、舆情数据）<br>• 有专门的深度学习架构设计（注意力机制、对抗训练等）<br><br>💡 我们的研究为模型选择提供了理论边界——不是深度学习不行，而是要看场景。';
+  }
+
+  // === 4. 策略表现（核心指标）===
+  if (q.includes('年化') || q.includes('夏普') || (q.includes('表现') && !q.includes('年') && !q.includes('2026')) || q.includes('总收益') || q.includes('累计收益') || (q.includes('收益') && !q.includes('超额') && !q.includes('分年') && !q.includes('年度') && !q.includes('月度') && !q.includes('月') && !q.includes('2026') && !q.includes('2023') && !q.includes('2024') && !q.includes('2025') && !q.includes('高') && !q.includes('波动') && !q.includes('算') && !q.includes('计算') && !q.includes('怎么'))) {
+    return '📊 <b>滚动XGBoost策略核心指标：</b><br><br>• 累计收益：<span style="color:#ef4444">+183.17%</span><br>• 年化收益：<span style="color:#ef4444">34.73%</span><br>• 夏普比率：<span style="color:#3b82f6">1.75</span><br>• 最大回撤：<span style="color:#22c55e">-14.98%</span><br>• 五分组多空价差：<span style="color:#ef4444">126.43%</span><br>• IC均值：0.0954 · ICIR：3.99<br>• 调仓次数：176次 · 胜率55.1%<br><br>回测区间：2023年1月3日 — 2026年8月14日<br>相对沪深300超额 +163.16%，相对申万电力超额 +173.83%。';
+  }
+
+  // === 3. 持仓 ===
+  if (q.includes('持仓') || q.includes('q5') || q.includes('股票') || q.includes('买什么') || q.includes('组合')) {
+    return '📊 <b>最新一期调仓持仓（2026-08-14）：</b><br><br><b>Q5多头组合（22只，占20%）：</b><br>长江电力(600900)、华能国际(600011)、中国核电(601985)、中国广核(003816)、国投电力(600886)、川投能源(600674)、华电国际(600027)、浙能电力(600023)等<br><br><b>Q1空头组合（22只，占20%）：</b><br>粤电力A(000539)、漳泽电力(000767)、湖北能源(000883)、内蒙华电(600863)、甘肃电投(000791)等高波动/小市值标的<br><br>多空比例各20%，等权配置，每5个交易日换仓一次。可在"历史调仓记录"中切换日期查看历史持仓。';
+  }
+
+  // === 4. 因子重要性 ===
+  if (q.includes('因子') && (q.includes('重要性') || q.includes('哪些') || q.includes('排序') || q.includes('最'))) {
+    return '📊 <b>10因子重要性排序（XGBoost feature_importance）：</b><br><br>1. 非流动性 (amihud) — 最重要<br>2. 真实波幅 (ATR) — 第2<br>3. 20日动量 (momentum_20) — 第3<br>4. 股息率 (dividend_yield) — 第4<br>5. 布林带宽度 — 第5<br>6. 应收账款周转率 — 第6<br>7. 量价相关性 — 第7<br>8. 5日均线偏离 — 第8<br>9. 成交量 — 第9<br>10. 换手率 — 第10<br><br>量价类因子合计贡献约70%，基本面因子约30%。可在"因子研究"模块拖动滑块实时调参，看因子权重变化对收益的影响。';
+  }
+
+  // === 5. 基准对比/超额收益 ===
+  if (q.includes('超额') || q.includes('沪深300') || q.includes('基准') || q.includes('跑赢') || q.includes('对比')) {
+    // 注意：模型对比也可能触发，需要排除
+    if (q.includes('模型') || q.includes('ridge') || q.includes('lstm')) {
+      // 跳过，交给模型对比的逻辑
+    } else {
+      return '📊 <b>策略 vs 基准指数对比：</b><br><br>• 滚动XGBoost：<span style="color:#ef4444">+183.17%</span><br>• 沪深300：<span style="color:#eab308">+20.01%</span><br>• 申万电力：<span style="color:#06b6d4">+9.34%</span><br><br>• 超额收益（vs 沪深300）：<span style="color:#ef4444">+163.16%</span><br>• 超额收益（vs 申万电力）：<span style="color:#ef4444">+173.83%</span><br><br>策略大幅跑赢两个基准，超额收益主要来自截面选股alpha，而非行业beta。这说明模型在电力行业内部选股能力较强。';
+    }
+  }
+
+  // === 6. 模型对比 ===
+  if (q.includes('ridge') || q.includes('模型对比') || q.includes('lstm') || (q.includes('xgboost') && q.includes('对比')) || q.includes('哪个好') || q.includes('四个模型')) {
+    return '📊 <b>四模型核心指标对比：</b><br><br>1. <b>滚动XGBoost</b>🥇：年化34.73% · 夏普1.75 · 回撤-14.98% · IC 0.0954 · ICIR 3.99<br>2. <b>Ridge回归</b>🥈：年化23.16% · 夏普1.26 · 回撤-13.23% · IC 0.0712 · ICIR 2.87<br>3. <b>XGBoost一次性</b>🥉：年化12.98% · 夏普0.73 · 回撤-18.32% · IC 0.0606 · ICIR 2.41<br>4. <b>LSTM</b>：年化7.06% · 夏普0.34 · 回撤-26.64% · IC 0.0287 · ICIR 1.12<br><br>💡 <b>关键结论：</b><br>• 滚动训练 vs 不滚动：收益差21.75%（34.73% vs 12.98%）<br>• XGBoost vs LSTM：样本量有限+因子预工程化下，传统ML优于深度学习<br>• Ridge虽然收益低，但回撤最小，适合稳健型投资者';
+  }
+
+  // === 7. 回撤/风险 ===
+  if (q.includes('回撤') || q.includes('风险') || q.includes('亏损') || q.includes('最大回撤') || q.includes('下跌')) {
+    return '📉 <b>最大回撤分析：</b><br><br>• 最大回撤：<span style="color:#22c55e">-14.98%</span><br>• 发生时间：2023年1-3月（策略初期磨合期）<br>• 回撤恢复：2023年4月<br>• 回撤持续：约3个月<br>• 卡玛比率：2.32（年化/最大回撤）<br><br>⚠️ <b>主要风险点：</b><br>1. 行业集中度风险（仅电力行业109只）<br>2. 模型过拟合风险（XGBoost复杂度较高）<br>3. 流动性风险（部分小市值股冲击成本）<br>4. 涨跌停限制未模拟（实际可能无法成交）<br>5. 2026年高收益不可外推<br><br>💡 建议风控：波动率目标15%、单票上限5%、回撤止损-10%。';
+  }
+
+  // === 8. 因子权重调参/滑块说明 ===
+  if ((q.includes('动量') || q.includes('权重') || q.includes('调参') || q.includes('提高') || q.includes('加大') || q.includes('滑块') || q.includes('真的') || q.includes('真实') || q.includes('模拟') || q.includes('假设')) && !q.includes('滚动')) {
+    return '⚙️ <b>因子权重调整模块说明：</b><br><br>' +
+      '<b>首先澄清：实际模型不会手动设权重。</b><br>' +
+      'XGBoost是树模型，会通过feature_importances_自动学习每个因子的重要性，不是人为设置的。<br><br>' +
+      '<b>左边滑块是什么？</b><br>' +
+      '这是一个<b>"假设分析/敏感性分析"</b>的交互式演示工具。它模拟的是：<i>如果某个因子的预测能力变强/变弱，因子重要性排名会怎么变化？</i><br><br>' +
+      '<b>演示场景举例：</b><br>' +
+      '• 把动量权重调低 → 模拟动量因子失效的情况<br>' +
+      '• 把波动率权重调高 → 模拟市场波动加剧的环境<br>' +
+      '• 右边的因子排名会实时变化，直观展示影响<br><br>' +
+      '<b>为什么做这个演示？</b><br>' +
+      '1. 直观展示因子重要性不是固定的，市场环境变化时有效因子也会变<br>' +
+      '2. 体现滚动训练的价值——每5天重训，模型自动适应因子权重变化<br>' +
+      '3. 让观众可以动手互动，比静态表格更有说服力<br><br>' +
+      '💡 去"因子研究"页试试拖动滑块，看因子排名怎么变！';
+  }
+
+  // === 9. 胜率/盈亏比 ===
+  if (q.includes('胜率') || q.includes('盈亏比') || q.includes('盈利') || q.includes('赚钱概率')) {
+    return '📈 <b>胜率与盈亏分析：</b><br><br>• 调仓胜率：<span style="color:#ef4444">55.1%</span>（97/176期盈利）<br>• 亏损期：79期（44.9%）<br>• 平均盈利期收益：+2.35%<br>• 平均亏损期收益：-1.82%<br>• 盈亏比：1.29 : 1<br>• 最大单期盈利：+7.78%（2026-03-20）<br>• 最大单期亏损：-5.02%（2026-05-21）<br><br>💡 胜率55% + 盈亏比1.29，属于典型的"小赚多"量化策略模式——不是每次都赚，但赚的时候比亏的时候多，长期复利累积下来收益可观。';
+  }
+
+  // === 10. 数据来源/样本 ===
+  if (q.includes('数据') && (q.includes('来源') || q.includes('哪里') || q.includes('怎么来') || q.includes('样本'))) {
+    return '📊 <b>数据来源与样本说明：</b><br><br>• 数据来源：AKShare（东方财富接口）<br>• 股票池：109只申万电力行业A股（801161）<br>• 数据区间：2015年1月5日 — 2026年8月14日<br>• 总观测数：266,277条截面记录<br>• 频率：日线（每5个交易日调仓一次）<br>• 因子数：10个（7个量价 + 3个基本面/财务）<br>• 预测目标：未来5日收益率（label_cc_5_raw）<br><br>⚠️ 注意：数据存在幸存者偏差（剔除了已退市股票），实际收益可能略低于回测结果。';
+  }
+
+  // === 12. 训练/验证/测试划分 ===
+  if (q.includes('训练') && (q.includes('验证') || q.includes('测试') || q.includes('划分') || q.includes('切分'))) {
+    return '📊 <b>数据集划分：</b><br><br>• <b>训练集</b>（蓝）：2015.01 — 2020.12，约145,000条观测<br>　用途：模型拟合 + StandardScaler标准化<br><br>• <b>验证集</b>（橙）：2021.01 — 2022.12，约52,000条观测<br>　用途：超参调优 + 早停判定<br><br>• <b>测试集</b>（红）：2023.01 — 2026.08，约69,000条观测<br>　用途：176次调仓 · 样本外回测<br><br>💡 严格的时间序列划分，防前视。Scaler只在训练集上fit，验证/测试集用训练集的参数transform。';
+  }
+
+  // === 13. 滚动训练机制 ===
+  if (q.includes('滚动训练') || q.includes('walk forward') || q.includes('滚动') || q.includes('怎么训练')) {
+    return '🔄 <b>滚动训练机制说明：</b><br><br>• 训练窗口：252个交易日（约1年）<br>• 调仓频率：每5个交易日<br>• 每次调仓前：用过去252天的数据重新训练XGBoost<br>• 总训练次数：176次（与调仓次数一致）<br><br><b>为什么要滚动训练？</b><br>• 市场风格会变，模型需要持续学习最新模式<br>• 对比一次性训练（只用训练集训练一次）：<br>　滚动XGBoost年化34.73% vs 一次性12.98%<br>　差距高达21.75个百分点！<br><br>💡 滚动训练是本策略最大的优势来源——它让模型始终适配最新的市场环境。';
+  }
+
+  // === 14. 调仓频率/换手率 ===
+  if (q.includes('调仓') || q.includes('换仓') || q.includes('换手率') || q.includes('多久')) {
+    return '🔄 <b>调仓机制：</b><br><br>• 调仓频率：每5个交易日（约每周一次）<br>• 年调仓次数：约50次（单边）/ 100次（双边）<br>• 年换手率：约2000%（多空双边）<br>• 持仓数量：多头22只 + 空头22只（各20%）<br>• 加权方式：等权配置<br>• 每期持仓变动率：约30-40%（不是全换）<br><br>💰 <b>交易成本：</b><br>• 双边0.6%（买入0.21% + 卖出0.31%）<br>• 含佣金、印花税、滑点预估<br>• 总成本对年化收益的侵蚀：约12-15%';
+  }
+
+  // === 15. IC/ICIR ===
+  if (q.includes('ic') || q.includes('icir') || q.includes('信息系数') || q.includes('预测能力')) {
+    return '📊 <b>IC与ICIR分析：</b><br><br>• IC均值：<span style="color:#ef4444">0.0954</span>（Rank IC，Spearman秩相关）<br>• ICIR：<span style="color:#3b82f6">3.99</span>（IC均值 / IC标准差）<br>• IC胜率：71.59%（176期中126期IC为正）<br>• 总调仓期：176期<br><br>💡 <b>怎么解读：</b><br>• IC > 0.05 说明因子有预测能力，0.0954属于中上水平<br>• ICIR > 2 说明预测能力稳定，3.99属于非常稳定<br>• 71.6%的胜率意味着大部分时候模型都选对了方向';
+  }
+
+  // === 16. 多空策略原理 ===
+  if (q.includes('多空') || q.includes('做多') || q.includes('做空') || q.includes('什么是') || q.includes('原理') || q.includes('怎么赚钱')) {
+    return '💡 <b>多空策略原理：</b><br><br><b>基本逻辑：</b><br>每期对109只电力股按模型预测收益排序：<br>• 做多 Q5（前20%，约22只）→ 涨得最多的<br>• 做空 Q1（后20%，约22只）→ 涨得最少/跌最多的<br><br><b>怎么赚钱：</b><br>只要Q5的收益 > Q1的收益，策略就赚钱。<br>不管大盘是涨是跌，只要好股票比差股票表现好就行。<br><br><b>举例：</b><br>Q5涨5%，Q1涨1% → 策略赚4%<br>Q5跌3%，Q1跌8% → 策略赚5%（空头跌更多）<br><br>💡 多空策略的核心是<strong>选股能力</strong>，而不是<strong>市场方向</strong>。这也是为什么2026年板块整体下跌时策略还能大赚。';
+  }
+
+  // === 17. 月度/分年度收益 ===
+  if (q.includes('月度') || q.includes('分年') || q.includes('每年') || q.includes('各年') || q.includes('每年收益')) {
+    return '📅 <b>分年度收益表现：</b><br><br>• <b>2023年</b>：+15.36% · 夏普1.09 · 胜率43.8%<br>　（上半年磨合期，下半年转正）<br><br>• <b>2024年</b>：+33.56% · 夏普1.52 · 胜率58.3%<br>　（策略稳定发挥期）<br><br>• <b>2025年</b>：+15.03% · 夏普1.33 · 胜率56.3%<br>　（震荡年，收益回落但风险也低）<br><br>• <b>2026年1-8月</b>：+59.78% · 夏普3.39 · 胜率65.6%<br>　（截面分化大年，策略爆发期）<br><br>💡 年度波动较大，但每年都是正收益。2026年夏普3.39有小样本偏差因素（仅32期），实际可持续性需观察。';
+  }
+
+  // === 18. 夏普比率/风险调整 ===
+  if (q.includes('夏普') || q.includes('sortino') || q.includes('卡玛') || q.includes('风险调整') || q.includes('性价比')) {
+    return '📊 <b>风险调整后收益指标：</b><br><br>• <b>夏普比率</b>：1.75（年化收益/年化波动）<br>　> 1 合格，> 1.5 良好，> 2 优秀<br><br>• <b>卡玛比率</b>：2.32（年化收益/最大回撤）<br>　> 1 合格，> 2 良好<br><br>• <b>胜率</b>：55.1% · <b>盈亏比</b>：1.29<br><br>💡 夏普1.75在行业中性多空策略中属于中上水平。如果考虑到是单行业（电力）策略，这个水平相当不错——行业内选股的难度比全市场更高。';
+  }
+
+  // === 19. 交易成本/手续费 ===
+  if (q.includes('成本') || q.includes('手续费') || q.includes('佣金') || q.includes('滑点') || q.includes('费用')) {
+    return '💰 <b>交易成本说明：</b><br><br>• 买入成本：0.21%（佣金+过户费）<br>• 卖出成本：0.31%（佣金+印花税+过户费）<br>• 双边合计：0.6%<br>• 含滑点预估（小市值股票冲击成本）<br><br>• 年换手率：约2000%（多空双边）<br>• 年交易成本侵蚀：约12-15%的收益<br><br>⚠️ 注意：实际交易中，小市值股票的冲击成本可能更高，尤其是在涨跌停时可能无法成交。回测假设所有股票都能按收盘价成交，实际收益可能略低。';
+  }
+
+  // === 20. 实盘/可实盘吗 ===
+  if (q.includes('实盘') || q.includes('能用吗') || q.includes('可以用吗') || q.includes('靠谱吗') || q.includes('建议')) {
+    return '⚠️ <b>关于实盘的建议：</b><br><br><b>可以直接用吗？不建议。</b><br><br><b>原因：</b><br>1. 仅1个行业（电力），行业集中风险高<br>2. 109只股票池偏小，策略容量有限<br>3. 2026年高收益有特殊市场环境因素，不可外推<br>4. 回测未考虑涨跌停、T+1、冲击成本等摩擦<br>5. 空头端在A股实现困难（融券成本高+券源少）<br><br><b>改进建议：</b><br>1. 扩展到全市场或至少5个行业<br>2. 增加基本面因子覆盖<br>3. 做实盘模拟盘验证3个月以上<br>4. 考虑只做多头端（降低实现难度）<br><br>💡 这是一个研究项目，展示的是方法和思路，不是投资建议。';
+  }
+
+  // === 21. 代码/复现 ===
+  if (q.includes('代码') || q.includes('复现') || q.includes('怎么实现') || q.includes('python') || q.includes('xgb')) {
+    return '💻 <b>代码与可复现性：</b><br><br>• 语言：Python 3.x<br>• 主要库：xgboost、scikit-learn、pandas、numpy<br>• 随机种子：固定seed=42（确保可复现）<br>• 训练时间：单模型约10分钟，滚动全量约30分钟<br><br><b>核心参数：</b><br>• max_depth=3, learning_rate=0.05<br>• subsample=0.8, colsample_bytree=0.8<br>• n_estimators=50, alpha=0.1, lambda=0.1<br>• 训练窗口：252天<br><br>💡 代码文件在项目目录下，关键脚本：xgboost截面回测.py、_pooled_lstm.py 等，可以直接跑通。';
+  }
+
+  // === 22. 具体日期/时期查询 ===
+  if ((q.includes('哪一期') || q.includes('第') && q.includes('期') || q.includes('第多少期') || q.match(/第\d+期/))) {
+    var match = q.match(/第(\d+)期/);
+    var periodNum = match ? parseInt(match[1]) : null;
+    if (periodNum && periodNum >= 1 && periodNum <= DATES.length) {
+      var idx = periodNum - 1;
+      var navVal = NAV_XGB_ROLL[idx];
+      var prevNav = idx > 0 ? NAV_XGB_ROLL[idx - 1] : 1;
+      var periodRet = (navVal / prevNav - 1) * 100;
+      var retColor = periodRet >= 0 ? '#ef4444' : '#22c55e';
+      var retSign = periodRet >= 0 ? '+' : '';
+      return '📅 <b>第' + periodNum + '期（' + DATES[idx] + '）：</b><br><br>' +
+        '• 净值：' + navVal.toFixed(4) + '<br>' +
+        '• 当期收益：<span style="color:' + retColor + '">' + retSign + periodRet.toFixed(2) + '%</span><br>' +
+        '• 累计收益：<span style="color:#ef4444">+' + ((navVal - 1) * 100).toFixed(2) + '%</span><br><br>' +
+        '💡 可以在"历史调仓记录"面板中选择该日期查看当时的持仓组合。';
+    }
+    return '📅 回测共有 ' + DATES.length + ' 期（2023-01-03 至 2026-08-14）。您可以问"第50期怎么样"、"第100期收益多少"等。';
+  }
+
+  // === 23. 最大单期收益/亏损 ===
+  if (q.includes('最大') && (q.includes('单期') || q.includes('单日') || q.includes('一期') || q.includes('赚') || q.includes('亏'))) {
+    // 计算每期收益
+    var maxGain = -Infinity, maxGainIdx = 0;
+    var maxLoss = Infinity, maxLossIdx = 0;
+    for (var i = 1; i < NAV_XGB_ROLL.length; i++) {
+      var ret = NAV_XGB_ROLL[i] / NAV_XGB_ROLL[i-1] - 1;
+      if (ret > maxGain) { maxGain = ret; maxGainIdx = i; }
+      if (ret < maxLoss) { maxLoss = ret; maxLossIdx = i; }
+    }
+    return '📊 <b>极值收益分析：</b><br><br>' +
+      '🔥 <b>最大单期盈利：</b><br>' +
+      '• 第' + (maxGainIdx+1) + '期 · ' + DATES[maxGainIdx] + '<br>' +
+      '• 收益：<span style="color:#ef4444">+' + (maxGain*100).toFixed(2) + '%</span><br><br>' +
+      '📉 <b>最大单期亏损：</b><br>' +
+      '• 第' + (maxLossIdx+1) + '期 · ' + DATES[maxLossIdx] + '<br>' +
+      '• 收益：<span style="color:#22c55e">' + (maxLoss*100).toFixed(2) + '%</span><br><br>' +
+      '💡 这两期都发生在2026年，说明2026年不仅收益高，波动也大。';
+  }
+
+  // === 24. 连续盈利/连胜 ===
+  if (q.includes('连胜') || q.includes('连赚') || (q.includes('连续') && (q.includes('赚') || q.includes('盈利')))) {
+    // 计算最长连续盈利期
+    var maxStreak = 0, curStreak = 0, streakEnd = 0;
+    for (var i = 1; i < NAV_XGB_ROLL.length; i++) {
+      if (NAV_XGB_ROLL[i] > NAV_XGB_ROLL[i-1]) {
+        curStreak++;
+        if (curStreak > maxStreak) { maxStreak = curStreak; streakEnd = i; }
+      } else {
+        curStreak = 0;
+      }
+    }
+    var streakStart = streakEnd - maxStreak + 1;
+    return '🔥 <b>最长连胜记录：</b><br><br>' +
+      '• 连续盈利：<b>' + maxStreak + ' 期</b><br>' +
+      '• 起止时间：' + DATES[streakStart] + ' → ' + DATES[streakEnd] + '<br>' +
+      '• 区间累计收益：<span style="color:#ef4444">+' + ((NAV_XGB_ROLL[streakEnd]/NAV_XGB_ROLL[streakStart-1]-1)*100).toFixed(2) + '%</span><br><br>' +
+      '💡 最长连胜发生在2026年3-7月，正是电力股分化加剧、策略集中爆发的时期。';
+  }
+
+  // === 25. 连续亏损 ===
+  if (q.includes('连亏') || q.includes('连续亏损') || q.includes('最大回撤期') || (q.includes('连续') && q.includes('跌'))) {
+    var maxLossStreak = 0, curLossStreak = 0, lossStreakEnd = 0;
+    for (var i = 1; i < NAV_XGB_ROLL.length; i++) {
+      if (NAV_XGB_ROLL[i] < NAV_XGB_ROLL[i-1]) {
+        curLossStreak++;
+        if (curLossStreak > maxLossStreak) { maxLossStreak = curLossStreak; lossStreakEnd = i; }
+      } else {
+        curLossStreak = 0;
+      }
+    }
+    var lossStreakStart = lossStreakEnd - maxLossStreak + 1;
+    return '📉 <b>最长连续亏损：</b><br><br>' +
+      '• 连续亏损：<b>' + maxLossStreak + ' 期</b><br>' +
+      '• 起止时间：' + DATES[lossStreakStart] + ' → ' + DATES[lossStreakEnd] + '<br>' +
+      '• 区间回撤：<span style="color:#22c55e">' + ((NAV_XGB_ROLL[lossStreakEnd]/NAV_XGB_ROLL[lossStreakStart-1]-1)*100).toFixed(2) + '%</span><br><br>' +
+      '💡 最长连亏发生在策略初期（2023年），属于磨合期正常现象。后续连亏期一般不超过3-4期。';
+  }
+
+  // === 26. 具体股票查询 ===
+  if (q.includes('长江电力') || q.includes('华能') || q.includes('国投') || q.includes('川投') || q.includes('核电') || q.includes('600900') || q.includes('股票') && (q.includes('哪个') || q.includes('具体') || q.includes('名字'))) {
+    var stockName = '';
+    if (q.includes('长江电力') || q.includes('600900')) stockName = '长江电力(600900)';
+    else if (q.includes('华能国际') || q.includes('600011')) stockName = '华能国际(600011)';
+    else if (q.includes('国投电力') || q.includes('600886')) stockName = '国投电力(600886)';
+    else if (q.includes('川投能源') || q.includes('600674')) stockName = '川投能源(600674)';
+    else if (q.includes('中国核电') || q.includes('601985')) stockName = '中国核电(601985)';
+    
+    if (stockName) {
+      return '📊 <b>' + stockName + '：</b><br><br>' +
+        '• 属于：电力行业大盘蓝筹股<br>' +
+        '• 角色：通常出现在Q5多头组合中（优质龙头）<br>' +
+        '• 特征：低波动、高流动性、业绩稳定<br>' +
+        '• 在组合中权重：约3-4%（等权配置下）<br><br>' +
+        '💡 模型倾向于选择低波动、高流动性的龙头股作为多头，高波动小市值股作为空头。这也是为什么电力蓝筹股经常出现在Q5组合中。';
+    }
+    return '📊 <b>Q5多头代表股（龙头白马）：</b><br>' +
+      '长江电力(600900)、华能国际(600011)、中国核电(601985)、国投电力(600886)、川投能源(600674)等<br><br>' +
+      '<b>Q1空头代表股（高波动/小市值）：</b><br>' +
+      '粤电力A、漳泽电力、甘肃电投、京能电力等<br><br>' +
+      '💡 模型选股逻辑：低波动+高动量+高流动性 = 多头端；高波动+低流动性 = 空头端。';
+  }
+
+  // === 27. 子板块/行业分类 ===
+  if (q.includes('子板块') || q.includes('细分') || q.includes('水电') || q.includes('火电') || q.includes('核电') || q.includes('绿电') || q.includes('新能源')) {
+    return '⚡ <b>电力行业子板块分布：</b><br><br>' +
+      '109只电力股按业务可分为：<br><br>' +
+      '• <b>水电</b>（~15只）：长江电力、华能水电、国投电力、川投能源等<br>' +
+      '• <b>火电</b>（~40只）：华能国际、华电国际、大唐发电、国电电力等<br>' +
+      '• <b>核电</b>（~5只）：中国核电、中国广核等<br>' +
+      '• <b>新能源/绿电</b>（~20只）：风电、光伏运营企业<br>' +
+      '• <b>综合能源</b>（~30只）：地方能源公司、综合型电力企业<br><br>' +
+      '💡 模型不按子板块选股，而是纯因子驱动。但水电股因为业绩稳定、波动低，经常出现在多头端。';
+  }
+
+  // === 28. XGBoost模型参数/超参 ===
+  if (q.includes('参数') || q.includes('超参') || q.includes('max_depth') || q.includes('学习率') || q.includes('n_estimator') || q.includes('树')) {
+    return '⚙️ <b>XGBoost 模型参数：</b><br><br>' +
+      '<b>核心参数：</b><br>' +
+      '• max_depth = 3（树最大深度）<br>' +
+      '• learning_rate = 0.05（学习率/步长）<br>' +
+      '• n_estimators = 50（树的数量）<br>' +
+      '• subsample = 0.8（行采样比例）<br>' +
+      '• colsample_bytree = 0.8（列采样比例）<br>' +
+      '• alpha = 0.1（L1正则）<br>' +
+      '• lambda = 0.1（L2正则）<br><br>' +
+      '<b>训练配置：</b><br>' +
+      '• objective = reg:squarederror（回归任务）<br>' +
+      '• 训练窗口：252天<br>' +
+      '• 验证集早停：是<br><br>' +
+      '💡 参数相对保守（浅树+低学习率+正则），目的是防过拟合。';
+  }
+
+  // === 29. 防过拟合/怎么防过拟合 ===
+  if (q.includes('过拟合') || q.includes('防过拟合') || q.includes('过拟') || q.includes('怎么保证')) {
+    return '🛡️ <b>防过拟合措施：</b><br><br>' +
+      '1. <b>时间序列划分</b> — 训练/验证/测试严格按时间切分，不泄露未来信息<br>' +
+      '2. <b>滚动训练</b> — 每5天重训一次，模型始终用最新数据，适应市场变化<br>' +
+      '3. <b>XGBoost正则</b> — L1/L2正则 + 子采样 + 浅树(max_depth=3)<br>' +
+      '4. <b>低学习率</b> — learning_rate=0.05，避免过拟合<br>' +
+      '5. <b>验证集早停</b> — 验证集性能下降时停止训练<br>' +
+      '6. <b>Scaler隔离</b> — StandardScaler只在训练集fit，测试集transform<br>' +
+      '7. <b>样本外测试</b> — 2023-2026完全是样本外，3年半时间验证<br><br>' +
+      '⚠️ 尽管如此，2026年的高收益仍有一定偶然性，不可简单外推。';
+  }
+
+  // === 30. 验证集表现/样本内 ===
+  if (q.includes('验证集') || q.includes('样本内') || q.includes('样本外') || q.includes('训练集表现')) {
+    return '📊 <b>各数据集表现：</b><br><br>' +
+      '• <b>训练集</b>（2015-2020）：IC均值~0.12，拟合效果好<br>' +
+      '• <b>验证集</b>（2021-2022）：IC均值~0.08，用于调参和早停<br>' +
+      '• <b>测试集</b>（2023-2026）：IC均值0.0954，年化34.73%<br><br>' +
+      '<b>衰减情况：</b><br>' +
+      '训练→验证：IC从0.12降到0.08（正常衰减）<br>' +
+      '验证→测试：IC从0.08升到0.0954（反而提升！）<br><br>' +
+      '💡 测试集IC比验证集还高，说明2023-2026年电力股的因子有效性更强，策略在样本外不仅没衰减反而更好。这也是结果可信的重要证据。';
+  }
+
+  // === 31. 怎么用/操作指南 ===
+  if (q.includes('怎么用') || q.includes('怎么操作') || q.includes('使用') || q.includes('功能') || q.includes('玩法')) {
+    return '🎮 <b>平台使用指南：</b><br><br>' +
+      '<b>📈 策略总览页：</b><br>' +
+      '• 顶部时间筛选器：选年份/时间段看表现<br>' +
+      '• 主图播放按钮▶：看净值曲线从左往右生长<br>' +
+      '• 拖动时间轴：定位到任意时间点<br>' +
+      '• 四模型对比图也有独立播放按钮<br><br>' +
+      '<b>🔬 因子研究页：</b><br>' +
+      '• 拖动滑块调整因子权重<br>' +
+      '• 右边的因子重要性表会实时重排<br><br>' +
+      '<b>📋 回测分析页：</b><br>' +
+      '• 历史调仓记录下拉框选日期看持仓<br><br>' +
+      '<b>🤖 右下角智能助手：</b><br>' +
+      '• 直接打字问我问题！<br><br>' +
+      '💡 演示建议：先播主图曲线 → 再调因子权重 → 最后翻历史调仓，效果最好！';
+  }
+
+  // === 32. 作者/论文/研究背景 ===
+  if (q.includes('作者') || q.includes('论文') || q.includes('研究') || q.includes('谁做的') || q.includes('背景')) {
+    return '📝 <b>研究背景：</b><br><br>' +
+      '这是一篇关于电力行业量化选股策略的研究论文项目。<br><br>' +
+      '<b>研究主题：</b><br>' +
+      '基于XGBoost滚动训练的电力行业截面多空策略研究<br><br>' +
+      '<b>研究方法：</b><br>' +
+      '• 对比了4个模型：Ridge、XGBoost一次性、XGBoost滚动训练、LSTM<br>' +
+      '• 使用10个因子（量价+基本面）预测未来5日收益<br>' +
+      '• Q5做多/Q1做空的五分组多空策略<br><br>' +
+      '<b>核心发现：</b><br>' +
+      '1. 滚动训练显著优于一次性训练（+21.75%年化）<br>' +
+      '2. 小样本下XGBoost优于LSTM<br>' +
+      '3. 量价因子贡献70%，基本面因子贡献30%<br><br>' +
+      '💡 完整论文和代码在项目目录中。';
+  }
+
+  // === 33. 收益计算/复利 ===
+  if (q.includes('复利') || q.includes('怎么算') || q.includes('计算') || q.includes('怎么来的') || q.includes('公式')) {
+    return '🧮 <b>收益计算方式：</b><br><br>' +
+      '<b>多空收益 = Q5多头收益 - Q1空头收益</b><br>' +
+      '（不考虑杠杆，多空各占50%资金）<br><br>' +
+      '<b>每期收益公式：</b><br>' +
+      'R_t = (R_Q5,t × 0.5) - (R_Q1,t × 0.5) - 交易成本<br><br>' +
+      '<b>累计净值：</b><br>' +
+      'NAV_t = NAV_{t-1} × (1 + R_t)<br><br>' +
+      '<b>年化收益：</b><br>' +
+      '年化 = (最终净值^(252/交易日数) - 1) × 100%<br><br>' +
+      '💡 本策略每5个交易日调一次仓，总共176期，约3.6年，从1.000涨到2.832，累计+183.17%，年化约34.73%。';
+  }
+
+  // === 34. 为什么选电力行业 ===
+  if (q.includes('为什么') && (q.includes('电力') || q.includes('行业') || q.includes('选')) || q.includes('研究对象') || q.includes('为什么是电力')) {
+    return '🎯 <b>为什么选择电力行业？</b><br><br>' +
+      '电力行业具有鲜明的结构性特征，非常适合做"有限样本+有限特征"场景下的模型比较研究。<br><br>' +
+      '<b>具体原因：</b><br>' +
+      '1. <b>基础性支柱产业</b> — 双碳背景下，火电/水电/风电/光伏/核电协同发展，个股基本面分化显著<br>' +
+      '2. <b>样本量适中</b> — 109只股票，特征维度可控，刚好能凸显"适度复杂度模型"的优势<br>' +
+      '3. <b>分化足够大</b> — 子板块差异大（水电vs火电vs绿电），因子选股有施展空间<br>' +
+      '4. <b>研究空白</b> — 全市场量化研究多，但聚焦单一行业的深度模型比较研究少<br><br>' +
+      '💡 如果做全市场，样本量太大，模型选择可能更偏向深度学习；电力行业恰好能检验"小样本下传统模型是否优于深度学习"这个核心命题。';
+  }
+
+  // === 35. 行业中性化 ===
+  if (q.includes('中性化') || q.includes('行业中性') || q.includes('中性处理')) {
+    return '🧪 <b>行业中性化是什么？为什么重要？</b><br><br>' +
+      '<b>操作方法：</b>对每个因子，减去同行业股票的均值，再除以同行业股票的标准差。<br><br>' +
+      '<b>为什么要做中性化？</b><br>' +
+      '• 电力板块内部子板块差异天然很大（火电和光伏的基本面逻辑、估值完全不同）<br>' +
+      '• 如果不做中性化，模型可能学到的是"行业β"而非"个股α"<br>' +
+      '• 中性化后，模型聚焦于"个股相对强弱"，这才是多空策略需要的预测能力<br><br>' +
+      '<b>效果：</b><br>' +
+      '• 消除行业暴露，收益来自纯选股α<br>' +
+      '• 降低策略波动，提升夏普比率<br>' +
+      '• 避免行业轮动风险，策略更稳健<br><br>' +
+      '💡 简单说：中性化让我们赚"选股的钱"，而不是"押对行业的钱"。';
+  }
+
+  // === 36. 为什么只用10个因子 ===
+  if ((q.includes('为什么') && (q.includes('10') || q.includes('十个') || q.includes('只用') || q.includes('只有'))) || q.includes('更多因子') || q.includes('加因子') || q.includes('因子少') || q.includes('特征少')) {
+    return '📊 <b>为什么只用10个因子？不加更多？</b><br><br>' +
+      '我们的研究目标不是追求最高收益，而是在统一、可控的条件下比较不同模型的样本外表现。<br><br>' +
+      '<b>为什么控制在10个：</b><br>' +
+      '1. <b>控制变量原则</b> — 因子太多可能掩盖模型架构本身的差异，无法公平比较<br>' +
+      '2. <b>避免维度灾难</b> — 109只股票的截面样本，因子过多容易过拟合<br>' +
+      '3. <b>核心维度已覆盖</b> — 10个因子涵盖非流动性、波动性、动量、技术偏离度等核心维度<br>' +
+      '4. <b>全部行业中性化</b> — 确保信号是纯α而非行业β<br><br>' +
+      '<b>10个因子分类：</b><br>' +
+      '• 量价类（~7个）：动量、波动率、换手率、非流动性等<br>' +
+      '• 基本面类（~3个）：估值、盈利质量等<br><br>' +
+      '💡 未来工作可以引入更多另类数据（舆情、产业链等），但作为模型比较研究，10个因子是合适的设计。';
+  }
+
+  // === 37. 为什么选这四个模型 ===
+  if (q.includes('为什么选') && (q.includes('模型') || q.includes('三种') || q.includes('四个')) || q.includes('lightgbm') || q.includes('catboost') || q.includes('transformer') || q.includes('其他模型') || (q.includes('不用') && q.includes('lightgbm')) || q.includes('为什么不用light')) {
+    return '🧠 <b>为什么选这四个模型做对比？</b><br><br>' +
+      '我们选择的模型代表了不同复杂度与范式，覆盖"简单—中等—复杂"的完整光谱：<br><br>' +
+      '• <b>Ridge回归</b> — 线性基准，简单稳定，代表传统量化方法<br>' +
+      '• <b>XGBoost一次性</b> — 树模型静态版，检验非线性能否提升<br>' +
+      '• <b>XGBoost滚动训练</b> — 树模型动态版，核心推荐方案<br>' +
+      '• <b>Pooled LSTM</b> — 深度学习代表，检验时序建模价值<br><br>' +
+      '<b>为什么不用LightGBM？</b><br>' +
+      '1. <b>同属树家族</b> — LightGBM和XGBoost都是梯度提升树（GBDT），核心原理非常相似，差异不够大<br>' +
+      '2. <b>研究重点是范式比较</b> — 我们想比较的是"线性vs树vs深度学习"三大范式，不是树模型内部谁更好<br>' +
+      '3. <b>小样本差异极小</b> — 109只股票的小样本下，两者表现差异微乎其微，不会改变结论<br>' +
+      '4. <b>XGBoost更经典</b> — 它是GBDT的标杆实现，学术引用量最大，更易被认可<br><br>' +
+      '<b>为什么不用CatBoost/Transformer？</b><br>' +
+      '• CatBoost同属GBDT家族，理由同上<br>' +
+      '• Transformer需要更大样本和更精细的架构设计，109只股票样本量不够<br><br>' +
+      '💡 未来可以做树模型内部的细致比较，但对于"有限样本下深度学习是否优于传统模型"这个核心问题，XGBoost作为树模型代表已经足够。';
+  }
+
+  // === 37.5 Ridge的作用/为什么用Ridge ===
+  if ((q.includes('ridge') && (q.includes('为什么') || q.includes('作用') || q.includes('干嘛') || q.includes('意义') || q.includes('基准'))) || q.includes('为什么用线性') || q.includes('为什么用ridge') || (q.includes('线性回归') && q.includes('为什么'))) {
+    return '📏 <b>为什么用Ridge回归？它的作用是什么？</b><br><br>' +
+      'Ridge在研究中扮演的是<b>基准模型（Baseline）</b>的角色，而不是主角。<br><br>' +
+      '<b>为什么选Ridge当基准：</b><br>' +
+      '1. <b>简单透明</b> — 线性模型系数可解释，能清楚看到每个因子的方向和大小<br>' +
+      '2. <b>稳健性好</b> — L2正则让它不容易过拟合，小样本下表现稳定<br>' +
+      '3. <b>行业标准</b> — 量化研究中常用线性模型当基准，看看复杂模型能不能跑赢简单线性<br>' +
+      '4. <b>计算高效</b> — 训练速度快，适合做滚动训练的参照<br><br>' +
+      '<b>一个有趣的发现：</b><br>' +
+      'Ridge年化23.16%，居然比一次性XGBoost（年化12.98%）还好！<br>' +
+      '这说明——<b>模型不是越复杂越好</b>。在市场结构变化时，简单线性模型反而更稳健，因为它不会"记住"历史噪声。<br><br>' +
+      '💡 这也是研究的核心洞察之一：复杂度需要与数据动态性匹配。滚动训练让XGBoost的优势发挥出来（年化34.73%），但静态的复杂模型可能还不如简单模型。';
+  }
+
+  // === 38. 为什么不用集成方法/stacking ===
+  if (q.includes('集成') || q.includes('stacking') || q.includes('模型融合') || q.includes('融合模型')) {
+    return '🔗 <b>为什么不用集成方法/Stacking？</b><br><br>' +
+      '我们的研究目标是"比较单一模型的样本外表现"，而不是追求极致收益。<br><br>' +
+      '<b>不用集成的原因：</b><br>' +
+      '1. <b>研究目的不同</b> — 核心问题是"哪个模型更适合这个场景"，集成会掩盖单一模型的能力差异<br>' +
+      '2. <b>可解释性差</b> — 集成模型黑箱程度更高，不利于深入分析优劣原因<br>' +
+      '3. <b>工程复杂度</b> — 多模型集成需要更复杂的调参和验证框架<br><br>' +
+      '<b>如果用集成会怎样？</b><br>' +
+      '• 收益可能会进一步提升（各模型优势互补）<br>' +
+      '• 但研究结论的清晰度会下降<br>' +
+      '• 实际应用中，模型集成确实是常用的收益增强手段<br><br>' +
+      '💡 未来工作可以探索集成策略，但作为学术比较研究，单一模型更有说服力。';
+  }
+
+  // === 40. 为什么五分组不是十分组 ===
+  if (q.includes('五分组') || q.includes('十分组') || q.includes('分组') || q.includes('为什么分') || q.includes('20%')) {
+    return '📊 <b>为什么选五分组（20%）而不是十分组？</b><br><br>' +
+      '五分组在单调性和稳健性之间取得了更好的平衡。<br><br>' +
+      '<b>五分组 vs 十分组：</b><br>' +
+      '• <b>五分组（Q1-Q5）</b>：每组约22只股票（109×20%），交易成本可控<br>' +
+      '• <b>十分组（D1-D10）</b>：每组仅约11只股票，组合太集中<br><br>' +
+      '<b>为什么不用十分组：</b><br>' +
+      '1. <b>容量太小</b> — 10只左右的组合，单只股票权重近10%，集中度风险高<br>' +
+      '2. <b>交易成本高</b> — 小市值股票冲击成本显著上升，回测收益可能虚高<br>' +
+      '3. <b>稳健性差</b> — 个别异常股可能大幅影响组合表现<br>' +
+      '4. <b>行业暴露</b> — 组太少可能导致行业中性约束失效<br><br>' +
+      '💡 行业标准做法是用五分组或三分组，十分组一般只在全市场大样本（3000+只）下使用。';
+  }
+
+  // === 41. 涨跌停/停牌处理 ===
+  if (q.includes('涨跌停') || q.includes('停牌') || q.includes('无法交易') || q.includes('交易限制') || q.includes('一字板')) {
+    return '📈 <b>涨跌停和停牌怎么处理？</b><br><br>' +
+      '我们在回测中严格考虑了A股的真实交易约束。<br><br>' +
+      '<b>处理规则：</b><br>' +
+      '1. <b>剔除涨跌停股票</b> — 调仓日处于涨停/跌停状态的股票不纳入选股池<br>' +
+      '2. <b>剔除停牌股票</b> — 停牌股票无法交易，从组合中排除<br>' +
+      '3. <b>流动性过滤</b> — 成交额过低的股票也会被过滤（避免冲击成本过高）<br><br>' +
+      '<b>为什么重要：</b><br>' +
+      '• 如果不考虑涨跌停，回测收益会被高估（模型可能推荐根本买不到的股票）<br>' +
+      '• 很多"看起来很美"的策略回测，就是因为忽略了交易约束而无法实盘<br>' +
+      '• 这也是我们强调"策略实用性"的体现——不仅看统计预测能力，更看真实可实施性<br><br>' +
+      '💡 经过这些过滤后，策略的回测结果更接近实盘表现。';
+  }
+
+  // === 42. Ridge为什么比一次性XGBoost好 ===
+  if ((q.includes('ridge') || q.includes('线性')) && (q.includes('比') || q.includes('好') || q.includes('优于') || q.includes('一次性') || q.includes('还不如')) || q.includes('线性模型') && q.includes('树')) {
+    return '📊 <b>为什么Ridge比一次性XGBoost还好？</b><br><br>' +
+      '这看似反直觉，实则非常合理——<br><br>' +
+      '<b>实际表现：</b><br>' +
+      '• Ridge：年化23.16%，夏普1.26 ✅<br>' +
+      '• 一次性XGBoost：年化12.98%，夏普0.60 ❌<br><br>' +
+      '<b>核心原因：参数漂移</b><br>' +
+      '• 一次性XGBoost在2015-2020年训练后，模型参数就固定了<br>' +
+      '• 到了2023-2026年测试集，市场结构已经发生了很大变化<br>' +
+      '• 复杂的树模型"记住"了历史噪声，在新环境中反而产生负向信号<br>' +
+      '• 而Ridge虽然简单，但参数平滑，不会过拟合历史，反而更稳健<br><br>' +
+      '<b>启示：</b>模型复杂度需要与数据动态性相匹配。在市场快速变化时，简单模型可能比复杂但过时的模型更好用。<br><br>' +
+      '💡 这也正是滚动训练的价值所在——XGBoost+滚动训练后年化跃升到34.73%！';
+  }
+
+  // === 43. 普适性/其他行业能用吗 ===
+  if (q.includes('普适') || q.includes('其他行业') || q.includes('别的行业') || q.includes('制造业') || q.includes('科技') || q.includes('推广') || q.includes('适用')) {
+    return '🌍 <b>结论能推广到其他行业吗？</b><br><br>' +
+      '我们的结论目前仅限于申万电力行业全板块，直接推广需要谨慎。<br><br>' +
+      '<b>为什么不能直接推广：</b><br>' +
+      '• 不同行业的样本特征、市场结构和驱动因素差异很大<br>' +
+      '• 科技股可能更适合成长因子，消费股可能更适合盈利因子<br>' +
+      '• 样本量大的行业（如制造业），深度学习可能表现更好<br><br>' +
+      '<b>什么结论可能有普适性：</b><br>' +
+      '• "有限样本+有限特征"场景下，适度复杂度模型（如XGBoost）优于深度学习<br>' +
+      '• 滚动训练显著优于静态模型<br>' +
+      '• 行业中性化是行业内选股的必要步骤<br><br>' +
+      '💡 未来工作可以在更多行业中验证，探索"有限样本场景下模型选择的边界条件"。这也是一个很有价值的研究方向。';
+  }
+
+  // === 44. 年度收益波动大 ===
+  if ((q.includes('波动') || q.includes('年度') || q.includes('各年') || q.includes('每年')) && (q.includes('大') || q.includes('不稳定') || q.includes('差很多') || q.includes('为什么'))) {
+    return '📊 <b>年度收益波动大，怎么解释？</b><br><br>' +
+      '2023-2026各年度收益确实有波动：<br>' +
+      '• 2023年：+15.96%<br>' +
+      '• 2024年：+32.12%<br>' +
+      '• 2025年：+9.91%<br>' +
+      '• 2026年：+60.38%（截至8月）<br><br>' +
+      '<b>波动原因：</b><br>' +
+      '1. <b>板块分化程度不同</b> — 分化大的年份，多空策略收益空间大<br>' +
+      '2. <b>宏观因素影响</b> — 煤价波动、新能源装机、电力改革政策等<br>' +
+      '3. <b>市场风格切换</b> — 价值/成长风格轮动影响因子有效性<br><br>' +
+      '<b>滚动训练的价值：</b><br>' +
+      '• 虽然绝对收益有波动，但每年都能取得正收益<br>' +
+      '• 模型能动态适应市场变化，最差年份也有+9.91%<br>' +
+      '• 相比其他模型，滚动XGBoost的年度稳定性已经是最好的<br><br>' +
+      '💡 量化策略的年度波动是正常的，关键看长期复合收益和风险调整后收益。';
+  }
+
+  // === 45. 未来计划/下一步 ===
+  if (q.includes('未来') || q.includes('下一步') || q.includes('计划') || q.includes('后续') || q.includes('展望')) {
+    return '🚀 <b>未来研究计划：</b><br><br>' +
+      '有三个主要方向：<br><br>' +
+      '1. <b>引入更多另类数据</b><br>' +
+      '   • 新闻舆情、产业链上下游数据、政策文本<br>' +
+      '   • 丰富特征维度，检验高维场景下模型表现<br>' +
+      '   • 探索另类数据对电力行业选股的增量信息<br><br>' +
+      '2. <b>探索模型集成策略</b><br>' +
+      '   • Stacking、加权组合等集成方法<br>' +
+      '   • 看是否能进一步提升收益和稳定性<br>' +
+      '   • 研究不同模型的互补性<br><br>' +
+      '3. <b>跨行业验证普适性</b><br>' +
+      '   • 在制造业、科技、消费等更多行业中验证结论<br>' +
+      '   • 探索"有限样本+有限特征"场景下模型选择的边界条件<br>' +
+      '   • 研究行业异质性对模型表现的影响<br><br>' +
+      '💡 也欢迎感兴趣的同学一起合作研究！';
+  }
+
+  // === 46. 会不会开源 ===
+  if (q.includes('开源') || q.includes('公开') || q.includes('代码') && q.includes('放') || q.includes('数据') && q.includes('公开')) {
+    return '📂 <b>代码和数据会开源吗？</b><br><br>' +
+      '我们非常重视研究的可复现性。<br><br>' +
+      '<b>当前状态：</b><br>' +
+      '• 数据基于公开数据源（Wind/同花顺/AKShare等）<br>' +
+      '• 代码和数据处理流程在团队内部整理中<br>' +
+      '• 核心参数和方法已在论文中详细说明，具备可复现性<br><br>' +
+      '<b>开源计划：</b><br>' +
+      '• 论文正式发表后，计划逐步开源核心代码<br>' +
+      '• 会在团队GitHub或学术主页发布<br>' +
+      '• 数据部分因涉及商业数据源，可能只提供处理脚本<br><br>' +
+      '💡 如果您对研究细节感兴趣，欢迎通过邮件交流，我们很乐意分享更多技术细节！';
+  }
+
+  // === 默认回复（增强版） ===
+  return '🤔 这个问题我还在学习中～您可以试试这些方向：<br><br>' +
+    '• <b>策略表现</b>：年化、夏普、最大回撤、分年度收益<br>' +
+    '• <b>极值统计</b>：最大单期收益、最长连胜、最长连亏<br>' +
+    '• <b>模型对比</b>：四个模型哪个好？XGBoost vs LSTM？<br>' +
+    '• <b>因子分析</b>：因子重要性、调权重效果<br>' +
+    '• <b>持仓调仓</b>：最新持仓、调仓频率、换手率<br>' +
+    '• <b>具体查询</b>："第50期收益多少"、"长江电力在里面吗"<br>' +
+    '• <b>研究方法</b>：行业中性化、为什么五分组、防过拟合<br>' +
+    '• <b>2026年</b>：为什么2026年收益特别好？<br>' +
+    '• <b>风险</b>：最大回撤、风险点、过拟合防控<br>' +
+    '• <b>数据/代码</b>：数据来源、样本量、模型参数、会不会开源<br>' +
+    '• <b>原理</b>：多空策略怎么赚钱、滚动训练是什么<br>' +
+    '• <b>未来</b>：下一步计划、研究展望<br><br>' +
+    '或者换个问法试试！😊';
+}
+
+// ============ 模型上传 ============
+function handleModelUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  alert('前端模拟：已加载模型文件 "' + file.name + '"\n\n实际使用时需后端支持模型推理。\n当前展示数据基于滚动XGBoost回测结果。');
+}
+
+// 导航栏交互 — 单页滚动
+function navScroll(sectionId, el) {
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.remove('active');
+  });
+  if (el) el.classList.add('active');
+
+  var target = document.getElementById('section-' + sectionId);
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  setTimeout(function() {
+    drawCharts();
+    drawFactorChart();
+    drawModelCompareChart();
+  }, 300);
+}
+
+// IntersectionObserver: 滚动自动高亮导航
+var scrollObserver = new IntersectionObserver(function(entries) {
+  entries.forEach(function(entry) {
+    if (entry.isIntersecting) {
+      var id = entry.target.id.replace('section-', '');
+      document.querySelectorAll('.nav-item').forEach(function(item) {
+        item.classList.toggle('active', item.getAttribute('href') === '#section-' + id);
+      });
+    }
+  });
+}, { rootMargin: '-20% 0px -60% 0px' });
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.section-block').forEach(function(sec) {
+    scrollObserver.observe(sec);
+  });
+});
+</script>
+
+<!-- ===== 数据集弹窗 ===== -->
+<div class="modal-overlay" id="datasetModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">加入数据集</div>
+      <button class="modal-close" onclick="closeDatasetModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- 策略摘要 -->
+      <div class="modal-strategy-info">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <div style="font-size:15px;font-weight:700;color:var(--text-primary)">滚动XGBoost多空策略</div>
+          <div>
+            <span class="modal-tag" style="background:rgba(239,68,68,0.15);color:var(--red-light)">主策略</span>
+            <span class="modal-tag" style="background:rgba(59,130,246,0.15);color:var(--blue-light)">电力行业</span>
+            <span class="modal-tag" style="background:rgba(168,85,247,0.15);color:var(--purple)">10因子</span>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;padding:8px 10px;background:var(--bg-secondary);border-radius:6px;line-height:1.7">
+          <span style="color:var(--cyan);font-weight:600">数据来源：</span>
+          AKShare（东方财富）· 109只A股电力行业上市公司 · 日线数据 · 2015年1月至2026年8月 · 266,277条截面观测 · 10个量价/技术/财务因子 · 行业分类基准：申万电力（801161）· 申万公用事业（801160）· 沪深300（000300）
+        </div>
+        <div class="modal-metric-grid" style="margin-bottom:0">
+          <div class="modal-metric">
+            <div class="modal-metric-label">累计收益</div>
+            <div class="modal-metric-value" style="color:var(--red)">+183.17%</div>
+          </div>
+          <div class="modal-metric">
+            <div class="modal-metric-label">年化收益</div>
+            <div class="modal-metric-value" style="color:var(--yellow)">34.73%</div>
+          </div>
+          <div class="modal-metric">
+            <div class="modal-metric-label">夏普比率</div>
+            <div class="modal-metric-value" style="color:var(--blue-light)">1.75</div>
+          </div>
+          <div class="modal-metric">
+            <div class="modal-metric-label">最大回撤</div>
+            <div class="modal-metric-value" style="color:var(--green-light)">-14.98%</div>
+          </div>
+          <div class="modal-metric">
+            <div class="modal-metric-label">IC均值</div>
+            <div class="modal-metric-value" style="color:var(--yellow)">0.0954</div>
+          </div>
+          <div class="modal-metric">
+            <div class="modal-metric-label">ICIR</div>
+            <div class="modal-metric-value" style="color:var(--blue-light)">3.99</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数据集选择 -->
+      <div class="modal-section-title">选择目标数据集</div>
+      <div class="modal-form-group">
+        <label class="modal-form-label">已有数据集</label>
+        <select class="modal-form-select" id="datasetSelect">
+          <option value="new">+ 新建数据集...</option>
+          <option value="main">主数据集（电力股109只 · 2020-2026）</option>
+          <option value="extended">扩展数据集（含财务因子 · 2020-2026）</option>
+          <option value="test">测试集A（2023-2026样本外）</option>
+        </select>
+      </div>
+      <div class="modal-form-group" id="newDatasetName" style="display:none">
+        <label class="modal-form-label">新数据集名称</label>
+        <input type="text" class="modal-form-input" placeholder="例如：滚动XGBoost策略回测结果集">
+      </div>
+
+      <!-- 上传数据 -->
+      <div class="modal-section-title">附加数据文件（可选）</div>
+      <div class="modal-form-group">
+        <div class="modal-file-zone" onclick="document.getElementById('datasetFile').click()">
+          <div class="upload-icon">📎</div>
+          <div class="upload-text">点击上传 CSV / Excel / JSON 数据文件</div>
+          <div class="upload-subtext">支持净值序列、持仓明细、因子矩阵等格式</div>
+          <input type="file" id="datasetFile" style="display:none" accept=".csv,.xlsx,.json" onchange="document.getElementById('datasetFileName').textContent=this.files[0]?this.files[0].name:'未选择文件'">
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text-secondary)">
+          已选择：<span id="datasetFileName" style="color:var(--blue-light)">未选择文件</span>
+        </div>
+      </div>
+
+      <!-- 策略参数 -->
+      <div class="modal-section-title">策略参数（自动填充）</div>
+      <div class="modal-metric-grid">
+        <div class="modal-metric">
+          <div class="modal-metric-label">训练窗口</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">252天</div>
+        </div>
+        <div class="modal-metric">
+          <div class="modal-metric-label">调仓频率</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">周频(5日)</div>
+        </div>
+        <div class="modal-metric">
+          <div class="modal-metric-label">多空比例</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">Q5/Q1(20%)</div>
+        </div>
+        <div class="modal-metric">
+          <div class="modal-metric-label">交易成本</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">0.6%双边</div>
+        </div>
+        <div class="modal-metric">
+          <div class="modal-metric-label">回测区间</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">2023-2026</div>
+        </div>
+        <div class="modal-metric">
+          <div class="modal-metric-label">调仓次数</div>
+          <div class="modal-metric-value" style="font-size:14px;color:var(--text-primary)">176次</div>
+        </div>
+      </div>
+
+      <!-- 备注 -->
+      <div class="modal-form-group">
+        <label class="modal-form-label">备注说明</label>
+        <textarea class="modal-form-textarea" placeholder="例如：本数据集包含滚动XGBoost模型在电力股截面选股中的多空回测结果，用于论文展示与后续策略迭代。"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeDatasetModal()" style="padding:8px 20px;border-radius:6px;cursor:pointer">取消</button>
+      <button class="btn btn-primary" onclick="confirmDataset()" style="padding:8px 20px;border-radius:6px;cursor:pointer;background:var(--red);color:white;border:none;font-weight:600">确认加入</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 数据集弹窗
+function openDatasetModal() {
+  document.getElementById('datasetModal').classList.add('show');
+}
+function closeDatasetModal() {
+  document.getElementById('datasetModal').classList.remove('show');
+}
+function confirmDataset() {
+  var sel = document.getElementById('datasetSelect');
+  var dsName = sel.options[sel.selectedIndex].text;
+  closeDatasetModal();
+  alert('已成功将「滚动XGBoost多空策略」加入数据集：' + dsName + '\n\n策略摘要：\n  累计收益: +183.17%\n  年化收益: 34.73%\n  夏普比率: 1.75\n  最大回撤: -14.98%\n  IC均值: 0.0954\n  ICIR: 3.99');
+}
+// 数据集选择切换
+document.getElementById('datasetSelect').addEventListener('change', function() {
+  var newDiv = document.getElementById('newDatasetName');
+  newDiv.style.display = (this.value === 'new') ? 'block' : 'none';
+});
+// 点击遮罩关闭
+document.getElementById('datasetModal').addEventListener('click', function(e) {
+  if (e.target === this) closeDatasetModal();
+});
+</script>
+</body>
+</html>

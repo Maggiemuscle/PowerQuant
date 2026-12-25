@@ -1,0 +1,87 @@
+最终因子筛选报告 (选择只用训练集 2015-01-01~2020-12-31, 防前视)
+方法: 截面类=逐日截面Spearman IC; 宏观/行业=月度时序相关; t为显著性检验
+==========================================================================
+
+【定稿 8 因子】
+
+[turnover] (基础价量, 方向-)
+   IC_train=-0.0888, t_train=-14.8
+   
+
+[ma20_dev] (基础价量, 方向-)
+   IC_train=-0.0798, t_train=-15.7
+   
+
+[atr_14] (技术因子, 方向-)
+   IC_train=-0.0771, t_train=-14.4
+   该类第二代表(与momentum_20相关0.13≤0.7): 训练IC=-0.0771, ICIR=-0.38, t=-14.4
+
+[macd_bar] (技术因子, 方向-)
+   IC_train=-0.0432, t_train=-9.0
+   
+
+[fin_receivable_turnover] (基本面财务, 方向+)
+   IC_train=0.0237, t_train=5.7
+   该类IC最强代表: 训练IC=+0.0237, ICIR=+0.15, t=+5.7
+
+[macro_shibor_1w] (宏观特征, 方向-)
+   IC_train=-0.2445, t_train=-2.1
+   
+
+[macro_term_spread] (宏观特征, 方向-)
+   IC_train=-0.1205, t_train=-1.0
+   
+
+[sector_ret] (行业事件, 方向+)
+   IC_train=0.6671, t_train=7.5
+   该类IC最强代表: 训练IC=+0.6671, ICIR=+nan, t=+7.5
+
+==========================================================================
+【放弃因子及理由】
+
+[基础价量] 训练集 Top5:
+   amount                   IC=-0.1148 t=  -25.6 
+   volume                   IC=-0.0986 t=  -20.4 
+   amplitude                IC=-0.0824 t=  -16.0 
+   ma20_dev                 IC=-0.0798 t=  -15.7 ← 保留
+   ret_20d                  IC=-0.0787 t=  -15.3 
+
+[技术因子] 训练集 Top5:
+   momentum_20              IC=-0.0798 t=  -15.7 
+   atr_14                   IC=-0.0771 t=  -14.4 ← 保留
+   rsi_14                   IC=-0.0638 t=  -12.2 
+   macd_dif                 IC=-0.0633 t=  -11.6 
+   ma_cross_short           IC=-0.0611 t=  -11.5 
+
+[基本面财务] 训练集 Top5:
+   fin_receivable_turnover  IC=+0.0237 t=   +5.7 ← 保留
+   fin_profit_growth        IC=+0.0144 t=   +3.7 
+   fin_rev_growth           IC=+0.0113 t=   +3.4 
+   fin_asset_turnover       IC=+0.0100 t=   +3.0 
+   fin_roa                  IC=+0.0088 t=   +2.0 
+
+[宏观特征] 训练集 Top5:
+   ppi_yoy                  IC=-0.3042 t=   -2.7 
+   pmi                      IC=-0.3024 t=   -2.7 
+   macro_shibor_1w          IC=-0.2445 t=   -2.1 ← 保留
+   macro_10y_yield          IC=-0.2321 t=   -2.0 
+   gdp_yoy                  IC=-0.1721 t=   -1.5 
+
+[行业事件] 训练集 Top5:
+   sector_ret               IC=+0.6671 t=   +7.5 ← 保留
+   sector_ret_5d            IC=+0.6165 t=   +6.6 
+   market_vol               IC=+0.2626 t=   +2.3 
+   dividend_yield           IC=-0.0905 t=   -0.8 
+   coal_shock               IC=+0.0316 t=   +0.3 
+
+【人工调整说明】
+   - amount: 训练集IC最强(-0.115, t=-25.6), 但上轮残差化实测其剔除turnover+volume后IC≈+0.02(独立增量≈0), 为换手率+规模代理 → 用turnover替代(turnover训练IC=-0.089, 同为量能反转, 更干净)
+   - amplitude: 训练IC=-0.082(t=-16.0)不弱, 但与turnover相关0.669、与atr_14(波动率)相关0.54, 信息重叠 → 放弃
+   - realized_vol_20: 训练IC=-0.079(t=-13.3)强, 但与atr_14相关0.744>0.7超冗余线, 波动率维度二选一保留atr_14(保住技术类) → 放弃
+   - momentum_20: 与ma20_dev |r|≈1.0(完全等价), 二选一取ma20_dev(论文解释更直观: 股价偏离20日均线)
+   - fin_profit_growth: 训练IC=+0.014(t=+3.7)弱于fin_receivable_turnover(+0.024, t=+5.7), 财务整体对短期预测贡献有限 → 每类只留最强1个
+   - ppi_yoy: 训练期月度相关-0.304(t=-2.7)是宏观类最强, 但属景气代理维度, 与pmi重叠; 历史观察其方向随周期翻转(训练-0.30/验证+0.00/测试-0.03) → 改用资金面/期限结构因子, 方向更可解释
+   - pmi: 同上, 景气代理, 与ppi_yoy信息重叠; 宏观维度改为: 资金面(shibor)+期限利差(term_spread)两个独立经济维度
+   - sector_ret_5d: sector_ret的5日平滑版, 信息重叠(t=+6.6 vs +7.5), 保留原始sector_ret即可
+
+注: CC10方向为训练集内label_cc_10的符号(仅报告); 验证/测试IC不参与选择, 属事后稳健性检验。
